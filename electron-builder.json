@@ -1,13 +1,13 @@
 {
   "appId": "com.endergate.launcher",
   "productName": "EnderGate",
-  "copyright": "Copyright © 2024-2026",
+  "copyright": "Copyright © 2024-2026 Mr_Brodacz",
   "asar": true,
   "asarUnpack": [
     "node_modules/msmc/**/*"
   ],
   "directories": {
-    "output": "dist-build",
+    "output": "dist-app",
     "buildResources": "build"
   },
   "files": [
@@ -19,24 +19,33 @@
     {
       "from": "assets",
       "to": "assets",
-      "filter": ["**/*"]
+      "filter": [
+        "**/*"
+      ]
     }
   ],
   "win": {
     "target": [
       {
         "target": "nsis",
-        "arch": ["x64", "ia32"]
+        "arch": [
+          "x64",
+          "ia32"
+        ]
       },
       {
         "target": "portable",
-        "arch": ["x64"]
+        "arch": [
+          "x64"
+        ]
       }
     ],
     "icon": "build/icon.ico",
-    "publisherName": "EnderGate",
     "artifactName": "${productName}-Setup-${version}.${ext}",
-    "signAndEditExecutable": false
+    "signAndEditExecutable": false,
+    "signtoolOptions": {
+      "publisherName": "EnderGate"
+    }
   },
   "nsis": {
     "oneClick": false,
@@ -52,17 +61,25 @@
     "runAfterFinish": true,
     "deleteAppDataOnUninstall": false,
     "license": "LICENSE",
-    "installerLanguages": ["pl", "en"]
+    "installerLanguages": [
+      "en"
+    ]
   },
   "mac": {
     "target": [
       {
         "target": "dmg",
-        "arch": ["x64", "arm64"]
+        "arch": [
+          "x64",
+          "arm64"
+        ]
       },
       {
         "target": "zip",
-        "arch": ["x64", "arm64"]
+        "arch": [
+          "x64",
+          "arm64"
+        ]
       }
     ],
     "icon": "build/icon.icns",
@@ -98,31 +115,41 @@
     "target": [
       {
         "target": "AppImage",
-        "arch": ["x64"]
+        "arch": [
+          "x64"
+        ]
       },
       {
         "target": "deb",
-        "arch": ["x64"]
+        "arch": [
+          "x64"
+        ]
       },
       {
         "target": "rpm",
-        "arch": ["x64"]
+        "arch": [
+          "x64"
+        ]
       },
       {
         "target": "tar.gz",
-        "arch": ["x64"]
+        "arch": [
+          "x64"
+        ]
       }
     ],
     "icon": "build/icons",
     "category": "Game",
     "artifactName": "${productName}-${version}-${arch}.${ext}",
-    "synopsis": "Nieoficjalny launcher do Minecraft",
-    "description": "Nowoczesny launcher do Minecraft Java Edition z obsługą Fabric, Forge, NeoForge i modów",
+    "synopsis": "Unofficial Minecraft Java Edition launcher",
+    "description": "Modern Minecraft Java Edition launcher with Fabric, Forge and NeoForge support, mod and modpack management, and Microsoft sign-in.",
     "desktop": {
-      "Name": "EnderGate",
-      "Comment": "EnderGate - Minecraft Java Edition Launcher",
-      "Categories": "Game;ActionGame",
-      "StartupWMClass": "endergate"
+      "entry": {
+        "Name": "EnderGate",
+        "Comment": "EnderGate - Minecraft Java Edition Launcher",
+        "Categories": "Game;ActionGame",
+        "StartupWMClass": "endergate"
+      }
     }
   },
   "appImage": {

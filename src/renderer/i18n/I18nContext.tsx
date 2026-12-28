@@ -33,8 +33,8 @@ const builtInTranslations: Record<string, Translations> = {
 
 // Default context value
 const defaultContextValue: I18nContextType = {
-  locale: 'pl',
-  translations: plTranslations as Translations,
+  locale: 'en',
+  translations: enTranslations as Translations,
   availableLocales: [],
   t: () => '',
   setLocale: () => {},
@@ -68,12 +68,12 @@ interface I18nProviderProps {
 
 export const I18nProvider: React.FC<I18nProviderProps> = ({
   children,
-  initialLocale = 'pl',
+  initialLocale = 'en',
   onLocaleChange,
 }) => {
   const [locale, setLocaleState] = useState(initialLocale);
   const [translations, setTranslations] = useState<Translations>(
-    builtInTranslations[initialLocale] || builtInTranslations.pl
+    builtInTranslations[initialLocale] || builtInTranslations.en
   );
   const [customLocales, setCustomLocales] = useState<Record<string, Translations>>({});
 

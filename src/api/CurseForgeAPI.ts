@@ -244,6 +244,23 @@ export class CurseForgeAPI {
     }
   }
 
+  async getFileInfo(modId: number, fileId: number): Promise<{ downloadUrl: string; fileName: string; sha1?: string } | null> {
+    try {
+      const response = await this.client.get<{ data: CurseForgeFile }>(`/mods/${modId}/files/${fileId}`);
+      const file = response.data.data;
+      if (!file) return null;
+
+      return {
+        downloadUrl: file.downloadUrl || '',
+        fileName: file.fileName,
+        sha1: this.extractHashes(file.hashes)?.sha1,
+      };
+    } catch (error) {
+      log.error(`Failed to get file info for ${modId}/${fileId}:`, error);
+      return null;
+    }
+  }
+
   async getModsByIds(modIds: number[]): Promise<Mod[]> {
     try {
       const response = await this.client.post<{ data: CurseForgeMod[] }>('/mods', {
@@ -475,6 +492,7 @@ export class CurseForgeAPI {
       fileSize: file.fileLength,
       releaseType: this.getReleaseType(file.releaseType),
       datePublished: file.fileDate,
+      hashes: this.extractHashes(file.hashes),
     };
   }
 }

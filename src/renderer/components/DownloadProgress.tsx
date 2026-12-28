@@ -37,21 +37,21 @@ const DownloadProgress: React.FC<DownloadProgressProps> = ({
   };
 
   const getTypeLabel = () => {
-    if (!progress) return 'Przygotowanie...';
+    if (!progress) return 'Preparing...';
     
     switch (progress.type) {
       case 'client':
-        return 'Klient Minecraft';
+        return 'Minecraft Client';
       case 'libraries':
-        return 'Biblioteki';
+        return 'Libraries';
       case 'assets':
-        return 'Zasoby';
+        return 'Assets';
       case 'loader':
         return progress.name || 'Loader';
       case 'mod':
         return progress.name || 'Mod';
       default:
-        return 'Pobieranie';
+        return 'Downloading';
     }
   };
 
@@ -107,7 +107,7 @@ const DownloadProgress: React.FC<DownloadProgressProps> = ({
             <h4 className="font-medium truncate">{getTypeLabel()}</h4>
             {progress?.totalFiles && progress?.downloadedFiles !== undefined && (
               <span className="text-sm text-launcher-textMuted">
-                {progress.downloadedFiles}/{progress.totalFiles} plików
+                {progress.downloadedFiles}/{progress.totalFiles} files
               </span>
             )}
           </div>
@@ -150,15 +150,15 @@ const DownloadProgress: React.FC<DownloadProgressProps> = ({
         <div className="mt-4 pt-4 border-t border-launcher-border">
           <div className="flex items-center gap-4 text-sm">
             <StageIndicator 
-              label="Klient" 
+              label="Client" 
               status={progress.percentage >= 100 ? 'done' : 'active'} 
             />
             <StageIndicator 
-              label="Biblioteki" 
+              label="Libraries" 
               status={progress.percentage >= 100 ? 'waiting' : 'waiting'} 
             />
             <StageIndicator 
-              label="Zasoby" 
+              label="Assets" 
               status="waiting" 
             />
           </div>

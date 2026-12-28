@@ -415,6 +415,10 @@ export interface ModpackFile {
   fileSize: number;
   releaseType: 'release' | 'beta' | 'alpha';
   datePublished: string;
+  hashes?: {
+    sha1?: string;
+    sha512?: string;
+  };
 }
 
 export interface InstalledModpack {

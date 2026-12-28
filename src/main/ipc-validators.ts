@@ -128,10 +128,14 @@ export const modpackFileSchema = z.object({
   gameVersions: z.array(z.string().max(50)),
   loaders: z.array(loaderTypeSchema),
   downloadUrl: z.string().max(2000),
-  fileName: z.string().max(500),
+  fileName: z.string().max(500).regex(/^[^/\\]+$/, 'fileName must not contain path separators'),
   fileSize: z.number().min(0),
   releaseType: z.enum(['release', 'beta', 'alpha']),
   datePublished: z.string().max(100),
+  hashes: z.object({
+    sha1: z.string().max(128).optional(),
+    sha512: z.string().max(128).optional(),
+  }).optional(),
 });
 
 // ==================== LAUNCH CONFIG ====================
@@ -175,10 +179,10 @@ export const launchConfigSchema = z.object({
 
 // ==================== HELPER ====================
 
-export function validateIpcParam<T>(schema: z.ZodSchema<T>, value: unknown, paramName: string): T {
+export function validateIpcParam<T>(schema: z.ZodType<T>, value: unknown, paramName: string): T {
   const result = schema.safeParse(value);
   if (!result.success) {
-    const errors = result.error.errors.map(e => `${e.path.join('.')}: ${e.message}`).join(', ');
+    const errors = result.error.issues.map((issue: z.ZodIssue) => `${issue.path.join('.')}: ${issue.message}`).join(', ');
     throw new Error(`IPC validation failed for ${paramName}: ${errors}`);
   }
   return result.data;

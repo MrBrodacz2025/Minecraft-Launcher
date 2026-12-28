@@ -2,27 +2,8 @@ import Store from 'electron-store';
 import log from 'electron-log';
 
 import { getLauncherDirectory, DEFAULT_SETTINGS } from '../shared/constants';
+import { assertJvmArguments, validateDirectory, validateJavaExecutable } from './PathPolicy';
 import type { LauncherSettings } from '../shared/types';
-
-// VULN-007: Dangerous JVM argument patterns that could load arbitrary code
-const DANGEROUS_JVM_PATTERNS = [
-  /-javaagent:/i,
-  /-agentlib:/i,
-  /-agentpath:/i,
-  /-Xbootclasspath/i,
-  /-Xpatch:/i,
-  /--patch-module/i,
-];
-
-export function validateJvmArgs(args: string): { valid: boolean; warnings: string[] } {
-  const warnings: string[] = [];
-  for (const pattern of DANGEROUS_JVM_PATTERNS) {
-    if (pattern.test(args)) {
-      warnings.push(`Potentially dangerous JVM argument detected: ${pattern.source}`);
-    }
-  }
-  return { valid: warnings.length === 0, warnings };
-}
 
 export class SettingsService {
   private store: Store<LauncherSettings>;
@@ -58,12 +39,27 @@ export class SettingsService {
   async setSettings(settings: Partial<LauncherSettings>): Promise<void> {
     log.info('Updating settings:', settings);
 
-    // VULN-007: Warn about dangerous JVM arguments
+    // These three feed spawn(), so they are rejected here instead of only warned
+    // about: a compromised renderer must not be able to park a rogue binary or
+    // an agent flag in the settings store for the next launch.
     if (settings.jvmArguments !== undefined) {
-      const { warnings } = validateJvmArgs(settings.jvmArguments);
-      if (warnings.length > 0) {
-        log.warn('[Settings] Dangerous JVM arguments detected:', warnings);
+      assertJvmArguments(settings.jvmArguments);
+    }
+
+    if (settings.gameDirectory !== undefined) {
+      const verdict = validateDirectory(settings.gameDirectory, 'Game directory');
+      if (!verdict.ok) {
+        throw new Error(`Cannot save game directory: ${verdict.reason}`);
       }
+      settings.gameDirectory = verdict.resolved;
+    }
+
+    if (settings.javaPath !== undefined && settings.javaPath !== '') {
+      const verdict = validateJavaExecutable(settings.javaPath);
+      if (!verdict.ok) {
+        throw new Error(`Cannot save Java path: ${verdict.reason}`);
+      }
+      settings.javaPath = verdict.resolved;
     }
 
     for (const [key, value] of Object.entries(settings)) {

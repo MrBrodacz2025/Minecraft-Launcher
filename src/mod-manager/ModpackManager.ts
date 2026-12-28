@@ -1,11 +1,11 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import axios from 'axios';
-import AdmZip from 'adm-zip';
 import log from 'electron-log';
 import Store from 'electron-store';
 
 import { curseForgeAPI } from '../api/CurseForgeAPI';
+import { assertFileHash, IntegrityError, resolveInside, safeExtractZip } from '../services/Integrity';
 import { SettingsService } from '../services/SettingsService';
 import { getLauncherDirectory } from '../shared/constants';
 import type {
@@ -108,11 +108,18 @@ export class ModpackManager {
 
     const gameDirectory = this.settingsService.getGameDirectory();
     const modpacksDir = path.join(gameDirectory, 'modpacks');
-    const modpackDir = path.join(modpacksDir, modpack.slug);
+
+    // Both come from API payloads, so neither may carry path syntax.
+    const safeSlug = /^[A-Za-z0-9][A-Za-z0-9._ -]{0,120}$/.test(modpack.slug) ? modpack.slug : modpack.id;
+    const safeFileName = /^[A-Za-z0-9][A-Za-z0-9._ -]{0,120}\.zip$/.test(file.fileName)
+      ? file.fileName
+      : `${safeSlug}-${file.id}.zip`;
+
+    const modpackDir = path.join(modpacksDir, safeSlug);
 
     fs.mkdirSync(modpackDir, { recursive: true });
 
-    const zipPath = path.join(modpackDir, file.fileName);
+    const zipPath = path.join(modpackDir, safeFileName);
 
     onProgress?.({
       type: 'mod',
@@ -178,20 +185,23 @@ export class ModpackManager {
         response.data.on('error', reject);
       });
 
-      // Extract modpack if it's a zip
-      if (file.fileName.endsWith('.zip')) {
+      // The pack is extracted and its JARs are later put on the classpath, so the
+      // archive must match the sha1 CurseForge/Modrinth publish for this file id.
+      if (file.hashes?.sha1) {
+        await assertFileHash(zipPath, file.hashes.sha1, 'sha1', `Modpack ${modpack.name}`);
+      } else {
+        log.warn(`Modpack ${modpack.name} published without a sha1 — integrity unverified`);
+      }
+
+      // Extract modpack
+      if (safeFileName.toLowerCase().endsWith('.zip')) {
         onProgress?.({
           type: 'mod',
-          name: `${modpack.name} - Rozpakowywanie...`,
+          name: `${modpack.name} - extracting...`,
           percentage: 95,
         });
 
-        try {
-          const zip = new AdmZip(zipPath);
-          zip.extractAllTo(modpackDir, true);
-        } catch (extractError) {
-          log.warn('Failed to extract modpack zip, keeping as-is:', extractError);
-        }
+        safeExtractZip(zipPath, modpackDir, { label: `Modpack ${safeFileName}` });
       }
 
       // Process overrides (CurseForge modpack format)
@@ -252,17 +262,29 @@ export class ModpackManager {
     }
   }
 
-  private copyOverrides(overridesDir: string, targetDir: string): void {
+  /** Copies `overrides/` on top of the pack, never leaving the pack directory. */
+  private copyOverrides(overridesDir: string, targetDir: string, root: string = targetDir): void {
     const entries = fs.readdirSync(overridesDir, { withFileTypes: true });
 
     for (const entry of entries) {
       const srcPath = path.join(overridesDir, entry.name);
-      const destPath = path.join(targetDir, entry.name);
+      const destPath = resolveInside(root, path.relative(root, path.join(targetDir, entry.name)));
+
+      if (!destPath) {
+        log.warn(`Modpack override escaped its directory: ${srcPath}`);
+        continue;
+      }
+
+      if (entry.isSymbolicLink()) {
+        log.warn(`Skipping symlink in modpack overrides: ${srcPath}`);
+        continue;
+      }
 
       if (entry.isDirectory()) {
         fs.mkdirSync(destPath, { recursive: true });
-        this.copyOverrides(srcPath, destPath);
-      } else {
+        this.copyOverrides(srcPath, destPath, root);
+      } else if (entry.isFile()) {
+        fs.mkdirSync(path.dirname(destPath), { recursive: true });
         fs.copyFileSync(srcPath, destPath);
       }
     }
@@ -287,12 +309,20 @@ export class ModpackManager {
 
       for (const file of manifest.files) {
         try {
-          const downloadUrl = await curseForgeAPI.getFileDownloadUrl(file.projectID, file.fileID);
+          const projectID = Number(file.projectID);
+          const fileID = Number(file.fileID);
+          if (!Number.isInteger(projectID) || !Number.isInteger(fileID)) {
+            log.warn(`Modpack manifest entry with a non-numeric id: ${file.projectID}/${file.fileID}`);
+            continue;
+          }
+
+          // One request gives both the CDN URL and the published sha1.
+          const info = await curseForgeAPI.getFileInfo(projectID, fileID);
+          const downloadUrl = info?.downloadUrl;
           if (!downloadUrl) continue;
 
-          // Get file info
-          const fileResponse = await axios.head(downloadUrl, { timeout: 10000 }).catch(() => null);
-          const fileName = downloadUrl.split('/').pop() || `mod_${file.fileID}.jar`;
+          const rawName = info?.fileName || downloadUrl.split('/').pop() || `mod_${fileID}.jar`;
+          const fileName = /^[A-Za-z0-9][A-Za-z0-9._ -]{0,150}\.jar$/i.test(rawName) ? rawName : `mod_${fileID}.jar`;
           const filePath = path.join(modsDir, fileName);
 
           const response = await axios({
@@ -304,6 +334,12 @@ export class ModpackManager {
 
           fs.writeFileSync(filePath, response.data);
 
+          if (info?.sha1) {
+            await assertFileHash(filePath, info.sha1, 'sha1', `Modpack mod ${fileName}`);
+          } else {
+            log.warn(`Modpack mod ${fileName} published without a sha1 — integrity unverified`);
+          }
+
           completedFiles++;
           onProgress?.({
             type: 'mod',
@@ -313,11 +349,14 @@ export class ModpackManager {
             percentage: Math.round((completedFiles / totalFiles) * 90) + 5,
           });
         } catch (err) {
+          // A tampered JAR aborts the install; a flaky download only skips that file.
+          if (err instanceof IntegrityError) throw err;
           log.warn(`Failed to download modpack file ${file.projectID}/${file.fileID}:`, err);
           completedFiles++;
         }
       }
     } catch (error) {
+      if (error instanceof IntegrityError) throw error;
       log.error('Failed to process modpack manifest:', error);
     }
   }

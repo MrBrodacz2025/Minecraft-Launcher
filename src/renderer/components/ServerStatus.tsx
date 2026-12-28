@@ -106,19 +106,19 @@ const ServerStatus: React.FC<ServerStatusProps> = ({
   const getStatusLabel = (serviceStatus: string) => {
     switch (serviceStatus) {
       case 'green':
-        return 'Działa';
+        return 'Operational';
       case 'yellow':
-        return 'Problemy';
+        return 'Issues';
       case 'red':
-        return 'Niedostępny';
+        return 'Unavailable';
       default:
-        return 'Nieznany';
+        return 'Unknown';
     }
   };
 
   const formatLastUpdate = () => {
     if (!lastUpdate) return '';
-    return lastUpdate.toLocaleTimeString('pl-PL', {
+    return lastUpdate.toLocaleTimeString(navigator.language, {
       hour: '2-digit',
       minute: '2-digit',
     });
@@ -142,12 +142,12 @@ const ServerStatus: React.FC<ServerStatusProps> = ({
         />
         <span className="text-sm text-launcher-textMuted">
           {overallStatus === 'operational'
-            ? 'Serwery online'
+            ? 'Servers online'
             : overallStatus === 'partial'
-            ? 'Częściowe problemy'
+            ? 'Partial issues'
             : overallStatus === 'down'
-            ? 'Serwery offline'
-            : 'Sprawdzanie...'}
+            ? 'Servers offline'
+            : 'Checking...'}
         </span>
       </div>
     );
@@ -183,15 +183,15 @@ const ServerStatus: React.FC<ServerStatusProps> = ({
             )}
           </div>
           <div className="text-left">
-            <h3 className="font-medium">Status serwerów Mojang</h3>
+            <h3 className="font-medium">Mojang server status</h3>
             <p className="text-sm text-launcher-textMuted">
               {overallStatus === 'operational'
-                ? 'Wszystkie serwery działają prawidłowo'
+                ? 'All services operational'
                 : overallStatus === 'partial'
-                ? 'Niektóre serwery mają problemy'
+                ? 'Some services have issues'
                 : overallStatus === 'down'
-                ? 'Serwery są niedostępne'
-                : 'Sprawdzanie statusu...'}
+                ? 'Services unavailable'
+                : 'Checking status...'}
             </p>
           </div>
         </div>
@@ -221,22 +221,22 @@ const ServerStatus: React.FC<ServerStatusProps> = ({
             <div className="p-4 space-y-3">
               <ServiceRow
                 name="Session Server"
-                description="Autoryzacja sesji gracza"
+                description="Player session authentication"
                 status={status.sessionServer}
               />
               <ServiceRow
                 name="Auth Server"
-                description="Logowanie do konta Microsoft/Mojang"
+                description="Microsoft/Mojang account sign-in"
                 status={status.authServer}
               />
               <ServiceRow
                 name="Textures Server"
-                description="Skórki i peleryny graczy"
+                description="Skins and capes"
                 status={status.texturesServer}
               />
               <ServiceRow
                 name="API Server"
-                description="Publiczne API Mojang"
+                description="Public Mojang API"
                 status={status.apiServer}
               />
 
@@ -250,7 +250,7 @@ const ServerStatus: React.FC<ServerStatusProps> = ({
                   className="flex items-center gap-2 text-sm text-launcher-textMuted hover:text-launcher-text transition-colors"
                 >
                   <FiRefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-                  Odśwież
+                  Refresh
                 </button>
                 <a
                   href="https://status.mojang.com"
@@ -293,13 +293,13 @@ const ServiceRow: React.FC<ServiceRowProps> = ({ name, description, status }) =>
   const getStatusText = (s: string) => {
     switch (s) {
       case 'green':
-        return 'Działa';
+        return 'Operational';
       case 'yellow':
-        return 'Problemy';
+        return 'Issues';
       case 'red':
         return 'Offline';
       default:
-        return 'Nieznany';
+        return 'Unknown';
     }
   };
 

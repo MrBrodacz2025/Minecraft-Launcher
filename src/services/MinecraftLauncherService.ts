@@ -1,4 +1,4 @@
-import { spawn, ChildProcess } from 'child_process';
+import { spawn, execFileSync, ChildProcess } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
@@ -7,6 +7,8 @@ import log from 'electron-log';
 import AdmZip from 'adm-zip';
 
 import { IPC_CHANNELS } from '../shared/constants';
+import { isValidJavaClassName } from './Integrity';
+import { assertJvmArguments, getSystemJavaRoots, sanitizeJvmArguments, validateDirectory, validateJavaExecutable } from './PathPolicy';
 import type {
   LaunchConfig,
   LauncherStatus,
@@ -29,6 +31,31 @@ export class MinecraftLauncherService {
       throw new Error('Game is already running');
     }
 
+    // Everything below reaches spawn(), and these strings originate in the renderer.
+    const gameDirVerdict = validateDirectory(config.settings.gameDirectory, 'Game directory');
+    if (!gameDirVerdict.ok) {
+      throw new Error(`Cannot launch: ${gameDirVerdict.reason}`);
+    }
+    config.settings.gameDirectory = gameDirVerdict.resolved;
+
+    if (config.modpackPath) {
+      const modpackVerdict = validateDirectory(config.modpackPath, 'Modpack directory');
+      if (!modpackVerdict.ok) {
+        throw new Error(`Cannot launch: ${modpackVerdict.reason}`);
+      }
+      config.modpackPath = modpackVerdict.resolved;
+    }
+
+    if (config.settings.javaPath) {
+      const javaVerdict = validateJavaExecutable(config.settings.javaPath);
+      if (!javaVerdict.ok) {
+        throw new Error(`Cannot launch: ${javaVerdict.reason}`);
+      }
+      config.settings.javaPath = javaVerdict.resolved;
+    }
+
+    assertJvmArguments(config.settings.jvmArguments);
+
     const gameDirectory = config.settings.gameDirectory;
     const versionId = this.getVersionId(config);
     const versionDir = path.join(gameDirectory, 'versions', versionId);
@@ -40,7 +67,7 @@ export class MinecraftLauncherService {
 
     if (!fs.existsSync(versionJsonPath)) {
       log.error(`Version JSON not found: ${versionJsonPath}`);
-      throw new Error(`Wersja ${versionId} nie jest zainstalowana. Ścieżka: ${versionJsonPath}`);
+      throw new Error(`Version ${versionId} is not installed. Path: ${versionJsonPath}`);
     }
 
     const rawVersionDetails: MinecraftVersionDetails = JSON.parse(
@@ -50,6 +77,11 @@ export class MinecraftLauncherService {
     // Resolve inherited version (Fabric/Forge/NeoForge inherit from vanilla)
     const versionDetails = await this.resolveVersionDetails(rawVersionDetails, gameDirectory);
 
+    // mainClass is a spawn argument: a hostile version JSON must not smuggle a flag.
+    if (!isValidJavaClassName(versionDetails.mainClass)) {
+      throw new Error(`Version ${versionId} declares an invalid main class`);
+    }
+
     // Check for version JAR
     const versionJarPath = path.join(versionDir, `${versionId}.jar`);
     if (!fs.existsSync(versionJarPath)) {
@@ -58,11 +90,11 @@ export class MinecraftLauncherService {
         const parentJar = path.join(gameDirectory, 'versions', (versionDetails as any).inheritsFrom, `${(versionDetails as any).inheritsFrom}.jar`);
         if (!fs.existsSync(parentJar)) {
           log.error(`Parent version JAR not found: ${parentJar}`);
-          throw new Error(`Plik JAR wersji nie został znaleziony. Zainstaluj ponownie wersję.`);
+          throw new Error('The version JAR file is missing. Reinstall this version.');
         }
       } else {
         log.error(`Version JAR not found: ${versionJarPath}`);
-        throw new Error(`Plik JAR wersji nie został znaleziony: ${versionJarPath}`);
+        throw new Error(`The version JAR file is missing: ${versionJarPath}`);
       }
     }
 
@@ -70,7 +102,7 @@ export class MinecraftLauncherService {
     const classpath = this.buildClasspath(gameDirectory, versionDetails, versionId);
     
     if (!classpath || classpath.length === 0) {
-      throw new Error('Nie udało się zbudować classpath. Zainstaluj ponownie wersję.');
+      throw new Error('Could not build the classpath. Reinstall this version.');
     }
 
     // Extract native libraries before launching
@@ -90,15 +122,19 @@ export class MinecraftLauncherService {
     if (!javaPath) {
       try {
         const { javaService } = await import('./JavaService');
-        javaPath = await javaService.ensureJavaForMinecraft(config.version, (progress) => {
-          this.mainWindow.webContents.send(IPC_CHANNELS.DOWNLOAD_PROGRESS, {
-            type: 'java',
-            filename: `Java dla MC ${config.version}`,
-            downloaded: progress.downloaded,
-            total: progress.total,
-            percentage: progress.percentage,
-          });
-        });
+        javaPath = await javaService.ensureJavaForMinecraft(
+          config.version,
+          (progress) => {
+            this.mainWindow.webContents.send(IPC_CHANNELS.DOWNLOAD_PROGRESS, {
+              type: 'java',
+              filename: `Java for MC ${config.version}`,
+              downloaded: progress.downloaded,
+              total: progress.total,
+              percentage: progress.percentage,
+            });
+          },
+          versionDetails.javaVersion?.majorVersion
+        );
         log.info(`Using JavaService Java: ${javaPath}`);
       } catch (e) {
         log.warn('JavaService failed, falling back to findJava:', e);
@@ -109,8 +145,8 @@ export class MinecraftLauncherService {
     log.info(`Java path: ${javaPath}`);
     
     // Verify Java exists
-    if (!fs.existsSync(javaPath) && !javaPath.includes('java')) {
-      throw new Error(`Java nie została znaleziona. Zainstaluj Java 21 i ustaw ścieżkę w ustawieniach.`);
+    if (!fs.existsSync(javaPath)) {
+      throw new Error(`Java was not found at ${javaPath}. Install JDK 21 or newer, or set the Java path in Settings.`);
     }
 
     // Activate mods for the selected version (skip for modpack launches)
@@ -154,6 +190,14 @@ export class MinecraftLauncherService {
     }
 
     try {
+      // Last gate before the process exists: auto-downloaded or user-selected Java
+      // must both resolve inside an allowed root.
+      const finalJava = validateJavaExecutable(javaPath);
+      if (!finalJava.ok) {
+        throw new Error(`Cannot launch: ${finalJava.reason}`);
+      }
+      javaPath = finalJava.resolved;
+
       this.gameProcess = spawn(javaPath, args, {
         cwd: effectiveCwd,
         env: {
@@ -165,7 +209,7 @@ export class MinecraftLauncherService {
       });
     } catch (spawnError: any) {
       log.error('Failed to spawn process:', spawnError);
-      throw new Error(`Nie udało się uruchomić procesu: ${spawnError.message}`);
+      throw new Error(`Failed to start the game process: ${spawnError.message}`);
     }
 
     this.startTime = Date.now();
@@ -437,9 +481,10 @@ export class MinecraftLauncherService {
     args.push(`-Xms${config.settings.minMemory}M`);
     args.push(`-Xmx${config.settings.maxMemory}M`);
 
-    // User JVM args
-    if (config.settings.jvmArguments) {
-      args.push(...config.settings.jvmArguments.split(' ').filter(Boolean));
+    // User JVM args (already gated by assertJvmArguments, filtered again here)
+    const userArgs = sanitizeJvmArguments(config.settings.jvmArguments).accepted;
+    if (userArgs.length > 0) {
+      args.push(...userArgs);
     }
 
     // Use pre-extracted natives path
@@ -589,11 +634,15 @@ export class MinecraftLauncherService {
     if (!rules || rules.length === 0) return true;
 
     const platform = this.getPlatform();
+    // Mojang rules carry the JVM's own os.arch value, so "x86" means a 32-bit
+    // runtime and must not enable those flags on an x86_64 install.
+    const jvmArch = process.arch === 'x64' ? 'amd64' : process.arch === 'arm64' ? 'aarch64' : process.arch;
     let allowed = false;
 
     for (const rule of rules) {
       if (rule.os) {
         if (rule.os.name && rule.os.name !== platform) continue;
+        if (rule.os.arch && rule.os.arch !== jvmArch) continue;
       }
       if (rule.features) {
         // Skip feature-specific rules for now
@@ -704,6 +753,38 @@ export class MinecraftLauncherService {
       }
     }
 
+    // Linux/macOS keep JVMs under shared roots; scanning the same roots the path
+    // policy trusts means discovery can never offer a binary spawn() would reject.
+    if (process.platform !== 'win32') {
+      for (const root of getSystemJavaRoots()) {
+        if (!fs.existsSync(root)) continue;
+        try {
+          for (const entry of fs.readdirSync(root)) {
+            const candidates = [
+              path.join(root, entry, 'bin', javaExe),
+              path.join(root, entry, 'jre', 'bin', javaExe),
+              path.join(root, entry, 'Contents', 'Home', 'bin', javaExe),
+            ];
+            for (const candidate of candidates) {
+              if (fs.existsSync(candidate)) {
+                foundJavas.push({ path: candidate, version: extractVersion(entry) });
+              }
+            }
+          }
+        } catch (e) { /* unreadable root */ }
+      }
+
+      // Alternatives and shim installers resolve through PATH.
+      try {
+        const onPath = execFileSync('which', [javaExe], { encoding: 'utf8' }).trim();
+        if (onPath && fs.existsSync(onPath)) {
+          const real = fs.realpathSync(onPath);
+          const version = extractVersion(path.basename(path.dirname(path.dirname(real))));
+          foundJavas.push({ path: real, version });
+        }
+      } catch (e) { /* java is not on PATH */ }
+    }
+
     // Sort by version (highest first) and prefer 21+
     foundJavas.sort((a, b) => b.version - a.version);
 
@@ -723,9 +804,12 @@ export class MinecraftLauncherService {
       return foundJavas[0].path;
     }
 
-    // Fallback to PATH
-    log.warn('No Java found in common locations, falling back to PATH');
-    return javaExe;
+    // A bare `java` would resolve through the child's PATH, which the spawn policy
+    // deliberately does not trust, so fail with an actionable message instead.
+    log.error('No Java installation found in JAVA_HOME, system JVM roots, or PATH');
+    throw new Error(
+      'No Java installation found. Install a JDK 21 or newer, or point Settings → Java to an existing java binary.'
+    );
   }
 
   private async extractNativesForLaunch(
@@ -756,13 +840,16 @@ export class MinecraftLauncherService {
     const librariesDir = path.join(gameDirectory, 'libraries');
     const platform = process.platform === 'win32' ? 'windows' : process.platform === 'darwin' ? 'osx' : 'linux';
 
-    // Platform-specific native suffixes
+    // Native classifiers are selected per platform and per CPU. A substring match
+    // would also accept natives-linux-arm64 on x86_64, and because every jar
+    // extracts by basename, the ARM build would overwrite the working one.
+    const isArm = process.arch === 'arm64';
     const nativeSuffixes: Record<string, string[]> = {
-      'windows': ['natives-windows', 'natives-windows-x86_64'],
-      'osx': ['natives-macos', 'natives-macos-arm64', 'natives-macos-patch'],
-      'linux': ['natives-linux', 'natives-linux-arm64'],
+      'windows': isArm ? ['natives-windows-arm64'] : ['natives-windows', 'natives-windows-x86_64'],
+      'osx': isArm ? ['natives-macos-arm64'] : ['natives-macos', 'natives-macos-patch'],
+      'linux': isArm ? ['natives-linux-arm64'] : ['natives-linux'],
     };
-    const currentSuffixes = nativeSuffixes[platform] || [];
+    const wantedSuffixes = nativeSuffixes[platform] || [];
 
     let extractedCount = 0;
 
@@ -771,7 +858,7 @@ export class MinecraftLauncherService {
 
       // NEW FORMAT: Check if library name contains natives suffix (MC 1.19+)
       const libName = library.name.toLowerCase();
-      const isNativeLib = currentSuffixes.some(suffix => libName.includes(`:${suffix}`));
+      const isNativeLib = wantedSuffixes.some((suffix) => libName.endsWith(`:${suffix}`));
       
       if (isNativeLib && library.downloads?.artifact) {
         // Check rules

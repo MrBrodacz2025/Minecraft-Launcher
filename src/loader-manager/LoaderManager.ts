@@ -7,6 +7,7 @@ import Store from 'electron-store';
 import { fabricAPI } from '../api/FabricAPI';
 import { forgeAPI } from '../api/ForgeAPI';
 import { neoForgeAPI } from '../api/NeoForgeAPI';
+import { assertFileHash, fetchSidecarHash, IntegrityError, isValidJavaClassName, normalizeHash, resolveInside } from '../services/Integrity';
 import { getDefaultGameDirectory, getLauncherDirectory, LOADER_CHECK_INTERVAL_MS } from '../shared/constants';
 import type { LoaderVersion, LoaderType, DownloadProgress, Notification } from '../shared/types';
 
@@ -151,6 +152,12 @@ export class LoaderManager {
       throw new Error('Failed to get Fabric loader profile');
     }
 
+    // mainClass is passed to the JVM verbatim at launch.
+    const fabricMainClass = profile.launcherMeta?.mainClass?.client;
+    if (!isValidJavaClassName(fabricMainClass)) {
+      throw new Error(`Fabric loader profile published an invalid main class`);
+    }
+
     const versionId = `fabric-loader-${loaderVersion}-${minecraftVersion}`;
     const versionDir = path.join(this.gameDirectory, 'versions', versionId);
     fs.mkdirSync(versionDir, { recursive: true });
@@ -162,7 +169,7 @@ export class LoaderManager {
       releaseTime: new Date().toISOString(),
       time: new Date().toISOString(),
       type: 'release',
-      mainClass: profile.launcherMeta.mainClass.client,
+      mainClass: fabricMainClass,
       arguments: {
         game: [],
         jvm: [],
@@ -212,7 +219,9 @@ export class LoaderManager {
         try {
           const response = await axios.get(url, { responseType: 'arraybuffer' });
           fs.writeFileSync(fullPath, response.data);
+          await this.verifyArtifact(url, fullPath, `Fabric library ${lib.name}`);
         } catch (error) {
+          if (error instanceof IntegrityError) throw error;
           log.warn(`Failed to download Fabric library ${lib.name}:`, error);
         }
       }
@@ -246,6 +255,10 @@ export class LoaderManager {
     const response = await axios.get(installerUrl, { responseType: 'arraybuffer' });
     fs.writeFileSync(installerPath, response.data);
 
+    // Everything below (version.json, libraries) is trusted only as far as this
+    // installer is, so it must match the sha1 the Forge maven publishes.
+    await this.verifyArtifact(installerUrl, installerPath, `Forge ${forgeVersion} installer`);
+
     onProgress?.({
       type: 'loader',
       name: `Forge Installer`,
@@ -268,6 +281,11 @@ export class LoaderManager {
 
       const versionData = JSON.parse(versionJson);
       versionData.id = versionId;
+
+      if (!isValidJavaClassName(versionData.mainClass)) {
+        throw new Error(`Forge installer published an invalid main class for ${versionId}`);
+      }
+
       fs.writeFileSync(
         path.join(versionDir, `${versionId}.json`),
         JSON.stringify(versionData, null, 2)
@@ -280,7 +298,13 @@ export class LoaderManager {
       for (const lib of profile.libraries || []) {
         if (lib.downloads?.artifact) {
           const artifact = lib.downloads.artifact;
-          const libPath = path.join(librariesDir, artifact.path);
+
+          // The installer is remote data; its artifact paths must stay in libraries/.
+          const libPath = resolveInside(librariesDir, String(artifact.path ?? ''));
+          if (!libPath) {
+            log.warn(`Forge library path escaped the libraries directory: ${artifact.path}`);
+            continue;
+          }
           fs.mkdirSync(path.dirname(libPath), { recursive: true });
 
           try {
@@ -293,7 +317,12 @@ export class LoaderManager {
               const libResponse = await axios.get(artifact.url, { responseType: 'arraybuffer' });
               fs.writeFileSync(libPath, libResponse.data);
             }
+
+            if (fs.existsSync(libPath)) {
+              await this.verifyArtifact(artifact.url || installerUrl, libPath, `Forge library ${lib.name}`, artifact.sha1);
+            }
           } catch (error) {
+            if (error instanceof IntegrityError) throw error;
             log.warn(`Failed to get Forge library ${lib.name}:`, error);
           }
         }
@@ -344,6 +373,8 @@ export class LoaderManager {
     const response = await axios.get(installerUrl, { responseType: 'arraybuffer' });
     fs.writeFileSync(installerPath, response.data);
 
+    await this.verifyArtifact(installerUrl, installerPath, `NeoForge ${neoForgeVersion} installer`);
+
     onProgress?.({
       type: 'loader',
       name: `NeoForge Installer`,
@@ -365,6 +396,11 @@ export class LoaderManager {
 
       const versionData = JSON.parse(versionJson);
       versionData.id = versionId;
+
+      if (!isValidJavaClassName(versionData.mainClass)) {
+        throw new Error(`NeoForge installer published an invalid main class for ${versionId}`);
+      }
+
       fs.writeFileSync(
         path.join(versionDir, `${versionId}.json`),
         JSON.stringify(versionData, null, 2)
@@ -389,6 +425,23 @@ export class LoaderManager {
     });
 
     log.info(`NeoForge ${neoForgeVersion} installed for ${minecraftVersion}`);
+  }
+
+  /**
+   * Maven repositories publish `<artifact>.sha1` next to every file. When a
+   * caller already knows the digest (install profiles do) it is used directly,
+   * otherwise the sidecar is fetched. No digest means the artifact is unverified
+   * and gets logged, because loaders end up on the JVM classpath.
+   */
+  private async verifyArtifact(artifactUrl: string, filePath: string, label: string, expectedSha1?: string): Promise<void> {
+    const digest = normalizeHash(expectedSha1, 'sha1') ?? (await fetchSidecarHash(artifactUrl, 'sha1'));
+
+    if (!digest) {
+      log.warn(`${label}: no sha1 published by ${new URL(artifactUrl).host}, integrity unverified`);
+      return;
+    }
+
+    await assertFileHash(filePath, digest, 'sha1', label);
   }
 
   async checkForUpdates(): Promise<LoaderVersion[]> {
@@ -431,8 +484,8 @@ export class LoaderManager {
             this.notificationCallback({
               id: `loader-${loader.loader}-${loader.version}`,
               type: 'info',
-              title: 'Nowy loader dostępny',
-              message: `Dostępny nowy loader ${loader.loader} ${loader.version} dla wersji ${loader.minecraftVersion}`,
+              title: 'New loader available',
+              message: `${loader.loader} ${loader.version} is now available for Minecraft ${loader.minecraftVersion}`,
               timestamp: Date.now(),
               read: false,
             });

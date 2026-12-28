@@ -43,7 +43,7 @@ const ConsolePanel: React.FC<ConsolePanelProps> = ({ onClose }) => {
   };
 
   const formatTime = (timestamp: number) => {
-    return new Date(timestamp).toLocaleTimeString('pl-PL', {
+    return new Date(timestamp).toLocaleTimeString(navigator.language, {
       hour: '2-digit',
       minute: '2-digit',
       second: '2-digit',
@@ -54,12 +54,12 @@ const ConsolePanel: React.FC<ConsolePanelProps> = ({ onClose }) => {
     <div className="h-full bg-launcher-bg flex flex-col">
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-2 border-b border-launcher-border">
-        <span className="font-medium text-sm">Konsola</span>
+        <span className="font-medium text-sm">Console</span>
         <div className="flex items-center gap-2">
           <button
             onClick={clearLogs}
             className="p-1.5 hover:bg-launcher-card rounded transition-colors"
-            title="Wyczyść"
+            title="Clear"
           >
             <FiTrash2 className="w-4 h-4" />
           </button>
@@ -75,7 +75,7 @@ const ConsolePanel: React.FC<ConsolePanelProps> = ({ onClose }) => {
       {/* Logs */}
       <div className="flex-1 overflow-auto p-4 font-mono text-xs">
         {logs.length === 0 ? (
-          <p className="text-launcher-textDim">Brak logów do wyświetlenia...</p>
+          <p className="text-launcher-textDim">No logs to display...</p>
         ) : (
           logs.map((log, index) => (
             <div key={index} className="flex gap-2 py-0.5">

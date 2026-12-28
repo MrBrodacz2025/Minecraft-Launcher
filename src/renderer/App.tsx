@@ -105,14 +105,14 @@ const App: React.FC = () => {
           className="flex flex-col items-center gap-4"
         >
           <div className="w-16 h-16 border-4 border-launcher-accent border-t-transparent rounded-full animate-spin" />
-          <p className="text-launcher-textMuted">Ładowanie...</p>
+          <p className="text-launcher-textMuted">Loading...</p>
         </motion.div>
       </div>
     );
   }
 
   return (
-    <I18nProvider initialLocale={settings?.language || 'pl'}>
+    <I18nProvider initialLocale={settings?.language || 'en'}>
       <div className="h-screen w-screen flex flex-col bg-launcher-bg overflow-hidden">
         <TitleBar
           profile={profile}

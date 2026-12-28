@@ -78,7 +78,7 @@ export const DEFAULT_SETTINGS = {
   gameDirectory: getDefaultGameDirectory(),
   closeOnLaunch: false,
   showSnapshots: false,
-  language: 'pl',
+  language: 'en',
   theme: 'dark' as const,
   accentColor: '#3B82F6',
   autoUpdate: true,

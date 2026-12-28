@@ -2,8 +2,8 @@
 const RPC = require('discord-rpc');
 import log from 'electron-log';
 
-// Discord Application ID - musisz utworzyć aplikację na https://discord.com/developers/applications
-const CLIENT_ID = '1339399551766908979'; // Placeholder - zmień na swoje
+// Discord Application ID - create your own at https://discord.com/developers/applications
+const CLIENT_ID = '1339399551766908979'; // Replace with the application ID you own
 
 interface DiscordActivity {
   details?: string;
@@ -98,11 +98,11 @@ class DiscordRPCService {
     }
   }
 
-  // Aktualizacje statusu dla różnych stanów launchera
+  // Status updates for the different launcher states
   async setInLauncher(): Promise<void> {
     await this.setActivity({
-      details: 'W menu głównym',
-      state: 'Wybiera wersję do gry',
+      details: 'In the main menu',
+      state: 'Choosing a version to play',
       largeImageKey: 'logo',
       largeImageText: 'EnderGate',
       startTimestamp: this.startTime
@@ -111,24 +111,24 @@ class DiscordRPCService {
 
   async setDownloading(version: string, progress?: number): Promise<void> {
     const state = progress !== undefined 
-      ? `Pobieranie: ${progress.toFixed(0)}%` 
-      : 'Pobieranie...';
+      ? `Downloading: ${progress.toFixed(0)}%` 
+      : 'Downloading...';
     
     await this.setActivity({
-      details: `Pobiera Minecraft ${version}`,
+      details: `Downloading Minecraft ${version}`,
       state: state,
       largeImageKey: 'logo',
       largeImageText: 'EnderGate',
       smallImageKey: 'download',
-      smallImageText: 'Pobieranie',
+      smallImageText: 'Downloading',
       startTimestamp: this.startTime
     });
   }
 
   async setPlaying(version: string, serverName?: string): Promise<void> {
     const activity: DiscordActivity = {
-      details: `Gra w Minecraft ${version}`,
-      state: serverName ? `Na serwerze: ${serverName}` : 'Singleplayer',
+      details: `Playing Minecraft ${version}`,
+      state: serverName ? `On server: ${serverName}` : 'Singleplayer',
       largeImageKey: 'logo',
       largeImageText: 'EnderGate',
       smallImageKey: 'minecraft',
@@ -141,8 +141,8 @@ class DiscordRPCService {
 
   async setBrowsingMods(): Promise<void> {
     await this.setActivity({
-      details: 'Przegląda mody',
-      state: 'W menedżerze modów',
+      details: 'Browsing mods',
+      state: 'In the mod manager',
       largeImageKey: 'logo',
       largeImageText: 'EnderGate',
       startTimestamp: this.startTime
@@ -151,8 +151,8 @@ class DiscordRPCService {
 
   async setInSettings(): Promise<void> {
     await this.setActivity({
-      details: 'W ustawieniach',
-      state: 'Konfiguruje launcher',
+      details: 'In the settings',
+      state: 'Configuring the launcher',
       largeImageKey: 'logo',
       largeImageText: 'EnderGate',
       startTimestamp: this.startTime

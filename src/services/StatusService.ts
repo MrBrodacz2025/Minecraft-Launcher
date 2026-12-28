@@ -130,7 +130,7 @@ export class StatusService {
       if (unavailableServices.length > 0) {
         return {
           canLaunch: false,
-          reason: `Serwery Mojang niedostępne: ${unavailableServices.map((s) => s.service).join(', ')}`,
+          reason: `Mojang services unavailable: ${unavailableServices.map((s) => s.service).join(', ')}`,
         };
       }
 
@@ -139,7 +139,7 @@ export class StatusService {
       log.error('Failed to check if game can launch:', error);
       return {
         canLaunch: false,
-        reason: 'Nie można sprawdzić statusu serwerów Mojang',
+        reason: 'Unable to check the Mojang service status',
       };
     }
   }

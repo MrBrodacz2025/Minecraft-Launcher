@@ -7,7 +7,7 @@
     "name": "Mr_Brodacz",
     "email": "mrbrodacz@users.noreply.github.com"
   },
-  "license": "GPL-3.0",
+  "license": "GPL-3.0-only",
   "overrides": {
     "discord-rpc": {
       "register-scheme": "npm:noop-package@1.0.0"
@@ -79,107 +79,23 @@
     "webpack-cli": "^5.1.4",
     "webpack-dev-server": "^5.0.2"
   },
-  "build": {
-    "appId": "com.endergate.launcher",
-    "productName": "EnderGate",
-    "directories": {
-      "output": "dist-app",
-      "buildResources": "build"
-    },
-    "files": [
-      "dist/**/*",
-      "assets/**/*",
-      "package.json"
-    ],
-    "win": {
-      "target": [
-        {
-          "target": "nsis",
-          "arch": [
-            "x64",
-            "ia32"
-          ]
-        },
-        {
-          "target": "portable",
-          "arch": [
-            "x64"
-          ]
-        }
-      ],
-      "icon": "build/icons/win/icon.ico",
-      "artifactName": "${productName}-Setup-${version}.${ext}",
-      "signAndEditExecutable": false
-    },
-    "portable": {
-      "artifactName": "${productName}-${version}-portable.${ext}"
-    },
-    "nsis": {
-      "oneClick": false,
-      "perMachine": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "createStartMenuShortcut": true,
-      "shortcutName": "EnderGate",
-      "runAfterFinish": true,
-      "deleteAppDataOnUninstall": false
-    },
-    "linux": {
-      "target": [
-        {
-          "target": "AppImage",
-          "arch": [
-            "x64"
-          ]
-        },
-        {
-          "target": "deb",
-          "arch": [
-            "x64"
-          ]
-        },
-        {
-          "target": "rpm",
-          "arch": [
-            "x64"
-          ]
-        },
-        {
-          "target": "tar.gz",
-          "arch": [
-            "x64"
-          ]
-        }
-      ],
-      "icon": "build/icons/png",
-      "category": "Game",
-      "artifactName": "${productName}-${version}-${arch}.${ext}"
-    },
-    "mac": {
-      "target": [
-        {
-          "target": "dmg",
-          "arch": [
-            "x64",
-            "arm64"
-          ]
-        },
-        {
-          "target": "zip",
-          "arch": [
-            "x64",
-            "arm64"
-          ]
-        }
-      ],
-      "icon": "build/icons/mac/icon.icns",
-      "category": "public.app-category.games",
-      "artifactName": "${productName}-${version}-${arch}.${ext}"
-    },
-    "publish": {
-      "provider": "github",
-      "owner": "MrBrodacz2025",
-      "repo": "Minecraft-Launcher"
-    }
-  }
+  "homepage": "https://github.com/MrBrodacz2025/Minecraft-Launcher#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MrBrodacz2025/Minecraft-Launcher.git"
+  },
+  "bugs": {
+    "url": "https://github.com/MrBrodacz2025/Minecraft-Launcher/issues"
+  },
+  "keywords": [
+    "minecraft",
+    "launcher",
+    "minecraft-launcher",
+    "electron",
+    "fabric",
+    "forge",
+    "neoforge",
+    "linux"
+  ],
+  "private": false
 }

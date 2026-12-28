@@ -28,7 +28,7 @@ jobs:
         run: npm run build
 
       - name: Build Windows installers
-        run: npx electron-builder --win --x64 --ia32
+        run: npx electron-builder --win --x64 --ia32 --publish never
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -38,6 +38,7 @@ jobs:
           name: windows-builds
           path: |
             dist-app/*.exe
+            dist-app/latest*.yml
           retention-days: 30
 
   build-linux:
@@ -57,8 +58,11 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Install packaging tools
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends --yes rpm
+
       - name: Build Linux packages
-        run: npx electron-builder --linux AppImage deb rpm tar.gz
+        run: npx electron-builder --linux AppImage deb rpm tar.gz --publish never
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -71,6 +75,7 @@ jobs:
             dist-app/*.deb
             dist-app/*.rpm
             dist-app/*.tar.gz
+            dist-app/latest*.yml
           retention-days: 30
 
   build-macos:
@@ -91,7 +96,7 @@ jobs:
         run: npm run build
 
       - name: Build macOS packages
-        run: npx electron-builder --mac --x64 --arm64
+        run: npx electron-builder --mac --x64 --arm64 --publish never
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -102,6 +107,7 @@ jobs:
           path: |
             dist-app/*.dmg
             dist-app/*.zip
+            dist-app/latest*.yml
           retention-days: 30
 
   release:

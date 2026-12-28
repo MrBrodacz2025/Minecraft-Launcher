@@ -52,7 +52,7 @@ const HomePage: React.FC<HomePageProps> = ({ profile, settings, onLogin, onLogou
         setInstalledVersions(installed);
       } catch (error) {
         console.error('Failed to load versions:', error);
-        toast.error('Nie udało się pobrać listy wersji');
+        toast.error('Failed to load the version list');
       }
     };
 
@@ -115,10 +115,10 @@ const HomePage: React.FC<HomePageProps> = ({ profile, settings, onLogin, onLogou
       await api.versions.install(selectedVersion);
       const installed = await api.versions.getInstalled();
       setInstalledVersions(installed);
-      toast.success(`Zainstalowano Minecraft ${selectedVersion}`);
+      toast.success(`Minecraft ${selectedVersion} installed`);
     } catch (error) {
       console.error('Install failed:', error);
-      toast.error('Instalacja nie powiodła się');
+      toast.error('Installation failed');
     }
   };
 
@@ -131,7 +131,7 @@ const HomePage: React.FC<HomePageProps> = ({ profile, settings, onLogin, onLogou
       const sessionServer = status.find((s) => s.service.includes('session'));
       
       if (sessionServer?.status === 'red') {
-        toast.error('Session Server Mojang jest niedostępny. Gra może nie działać poprawnie.');
+        toast.error('The Mojang session server is unavailable. The game may not work correctly.');
         // Don't block - just warn
       }
     } catch (error) {
@@ -143,14 +143,14 @@ const HomePage: React.FC<HomePageProps> = ({ profile, settings, onLogin, onLogou
     try {
       // First check if base version is installed
       if (!isVersionInstalled) {
-        toast.error(`Wersja ${selectedVersion} nie jest zainstalowana. Kliknij "Zainstaluj" najpierw.`);
+        toast.error(`Version ${selectedVersion} is not installed. Click "Install" first.`);
         setIsLaunching(false);
         return;
       }
 
       // Warn if loader selected but may not be installed
       if (selectedLoader !== 'vanilla' && selectedLoaderVersion) {
-        toast.loading('Próba uruchomienia z loaderem...', { duration: 2000 });
+        toast.loading('Trying to launch with the loader...', { duration: 2000 });
       }
 
       await api.launcher.launch({
@@ -160,18 +160,18 @@ const HomePage: React.FC<HomePageProps> = ({ profile, settings, onLogin, onLogou
         profile,
         settings,
       });
-      toast.success('Uruchamianie Minecraft...');
+      toast.success('Launching Minecraft...');
     } catch (error: any) {
       console.error('Launch failed:', error);
-      const errorMessage = error?.message || 'Nieznany błąd';
-      if (errorMessage.includes('nie jest zainstalowana') || errorMessage.includes('not installed')) {
+      const errorMessage = error?.message || 'Unknown error';
+      if (errorMessage.includes('is not installed') || errorMessage.includes('not installed')) {
         toast.error(errorMessage);
       } else if (errorMessage.includes('Java') || errorMessage.includes('java')) {
-        toast.error('Nie znaleziono Java. Zainstaluj Java 17+ i ustaw ścieżkę w Ustawieniach.');
+        toast.error('Java not found. Install Java 17 or newer and set the path in Settings.');
       } else if (errorMessage.includes('JAR')) {
-        toast.error('Brak pliku JAR. Zainstaluj ponownie wersję.');
+        toast.error('The version JAR is missing. Reinstall the version.');
       } else {
-        toast.error(`Błąd uruchamiania: ${errorMessage}`);
+        toast.error(`Launch error: ${errorMessage}`);
       }
     } finally {
       setIsLaunching(false);
@@ -181,7 +181,7 @@ const HomePage: React.FC<HomePageProps> = ({ profile, settings, onLogin, onLogou
   const handleStopGame = async () => {
     try {
       await api.launcher.stop();
-      toast.success('Zatrzymano grę');
+      toast.success('Game stopped');
     } catch (error) {
       console.error('Stop failed:', error);
     }
@@ -196,10 +196,10 @@ const HomePage: React.FC<HomePageProps> = ({ profile, settings, onLogin, onLogou
         {/* Header */}
         <div className="mb-8">
           <h1 className="text-3xl font-bold mb-2">
-            Witaj, <span className="text-gradient">{profile?.name || 'Graczu'}</span>
+            Welcome, <span className="text-gradient">{profile?.name || 'Player'}</span>
           </h1>
           <p className="text-launcher-textMuted">
-            Wybierz wersję Minecraft i rozpocznij rozgrywkę
+            Choose a Minecraft version and start playing
           </p>
         </div>
 
@@ -215,12 +215,12 @@ const HomePage: React.FC<HomePageProps> = ({ profile, settings, onLogin, onLogou
           {/* Login/Profile Section */}
           {!profile ? (
             <div className="text-center py-8">
-              <h2 className="text-xl font-semibold mb-4">Zaloguj się przez Microsoft</h2>
+              <h2 className="text-xl font-semibold mb-4">Sign in with Microsoft</h2>
               <p className="text-launcher-textMuted mb-6">
-                Musisz się zalogować, aby grać w Minecraft
+                You need to sign in to play Minecraft
               </p>
               <button onClick={onLogin} className="btn-primary">
-                Zaloguj się
+                Sign in
               </button>
             </div>
           ) : (
@@ -229,14 +229,14 @@ const HomePage: React.FC<HomePageProps> = ({ profile, settings, onLogin, onLogou
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
                 {/* Minecraft Version */}
                 <div>
-                  <label className="block text-sm font-medium mb-2">Wersja Minecraft</label>
+                  <label className="block text-sm font-medium mb-2">Minecraft Version</label>
                   <div className="relative">
                     <button
                       onClick={() => setIsVersionDropdownOpen(!isVersionDropdownOpen)}
                       className="w-full input flex items-center justify-between"
                     >
                       <span className="flex items-center gap-2">
-                        {selectedVersion || 'Wybierz wersję'}
+                        {selectedVersion || 'Select version'}
                         {isVersionInstalled && (
                           <FiCheck className="w-4 h-4 text-launcher-accent" />
                         )}
@@ -312,7 +312,7 @@ const HomePage: React.FC<HomePageProps> = ({ profile, settings, onLogin, onLogou
                             >
                               <span className="capitalize">{loader}</span>
                               {!available && (
-                                <span className="text-xs text-launcher-textDim">Niedostępny</span>
+                                <span className="text-xs text-launcher-textDim">Unavailable</span>
                               )}
                             </button>
                           );
@@ -327,7 +327,7 @@ const HomePage: React.FC<HomePageProps> = ({ profile, settings, onLogin, onLogou
               {selectedLoader !== 'vanilla' && loaderVersions.length > 0 && (
                 <div className="mb-6">
                   <label className="block text-sm font-medium mb-2">
-                    Wersja {selectedLoader}
+                    {selectedLoader} Version
                   </label>
                   <select
                     value={selectedLoaderVersion}
@@ -336,7 +336,7 @@ const HomePage: React.FC<HomePageProps> = ({ profile, settings, onLogin, onLogou
                   >
                     {loaderVersions.map((lv) => (
                       <option key={lv.version} value={lv.version}>
-                        {lv.version} {lv.stable ? '(Stabilna)' : ''}
+                        {lv.version} {lv.stable ? '(Stable)' : ''}
                       </option>
                     ))}
                   </select>
@@ -355,7 +355,7 @@ const HomePage: React.FC<HomePageProps> = ({ profile, settings, onLogin, onLogou
                     className="btn-primary flex items-center gap-2"
                   >
                     <FiDownload className="w-5 h-5" />
-                    Zainstaluj
+                    Install
                   </button>
                 ) : launcherStatus.isRunning ? (
                   <button
@@ -363,7 +363,7 @@ const HomePage: React.FC<HomePageProps> = ({ profile, settings, onLogin, onLogou
                     className="btn-danger flex items-center gap-2"
                   >
                     <FiAlertCircle className="w-5 h-5" />
-                    Zatrzymaj grę
+                    Stop game
                   </button>
                 ) : !isVersionInstalled ? (
                   <button
@@ -372,7 +372,7 @@ const HomePage: React.FC<HomePageProps> = ({ profile, settings, onLogin, onLogou
                     className="btn-primary flex items-center gap-2"
                   >
                     <FiDownload className="w-5 h-5" />
-                    Zainstaluj {selectedVersion}
+                    Install {selectedVersion}
                   </button>
                 ) : (
                   <button
@@ -385,12 +385,12 @@ const HomePage: React.FC<HomePageProps> = ({ profile, settings, onLogin, onLogou
                     ) : (
                       <FiPlay className="w-5 h-5" />
                     )}
-                    {isLaunching ? 'Uruchamianie...' : 'Graj'}
+                    {isLaunching ? 'Launching...' : 'Play'}
                   </button>
                 )}
 
                 <button onClick={onLogout} className="btn-secondary">
-                  Wyloguj
+                  Sign out
                 </button>
               </div>
             </>

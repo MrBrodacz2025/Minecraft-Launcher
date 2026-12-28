@@ -34,10 +34,10 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({
     const now = Date.now();
     const diff = now - timestamp;
 
-    if (diff < 60000) return 'Przed chwilą';
-    if (diff < 3600000) return `${Math.floor(diff / 60000)} min temu`;
-    if (diff < 86400000) return `${Math.floor(diff / 3600000)} godz. temu`;
-    return new Date(timestamp).toLocaleDateString('pl-PL');
+    if (diff < 60000) return 'Just now';
+    if (diff < 3600000) return `${Math.floor(diff / 60000)} min ago`;
+    if (diff < 86400000) return `${Math.floor(diff / 3600000)} hr ago`;
+    return new Date(timestamp).toLocaleDateString(navigator.language);
   };
 
   return (
@@ -60,12 +60,12 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({
       >
         {/* Header */}
         <div className="flex items-center justify-between p-4 border-b border-launcher-border">
-          <h2 className="font-semibold">Powiadomienia</h2>
+          <h2 className="font-semibold">Notifications</h2>
           <div className="flex items-center gap-2">
             <button
               onClick={onClearAll}
               className="p-2 hover:bg-launcher-cardHover rounded-lg transition-colors"
-              title="Wyczyść wszystkie"
+              title="Clear all"
             >
               <FiTrash2 className="w-4 h-4" />
             </button>
@@ -83,7 +83,7 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({
           {notifications.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-full text-launcher-textMuted">
               <FiInfo className="w-12 h-12 mb-4 opacity-50" />
-              <p>Brak powiadomień</p>
+              <p>No notifications</p>
             </div>
           ) : (
             <div className="divide-y divide-launcher-border">

@@ -110,7 +110,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ settings, onSettingsChange 
       const result = await api.utils.selectFile({
         filters: [
           { name: 'Java', extensions: ['exe'] },
-          { name: 'Wszystkie pliki', extensions: ['*'] },
+          { name: 'All Files', extensions: ['*'] },
         ],
       });
       if (result) {
@@ -129,7 +129,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ settings, onSettingsChange 
   if (!localSettings) {
     return (
       <div className="flex items-center justify-center h-full">
-        <div className="text-launcher-textMuted">Ładowanie ustawień...</div>
+        <div className="text-launcher-textMuted">Loading settings...</div>
       </div>
     );
   }
@@ -138,7 +138,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ settings, onSettingsChange 
     <div className="h-full flex flex-col overflow-hidden">
       {/* Header */}
       <div className="p-6 pb-4 border-b border-launcher-border flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Ustawienia</h1>
+        <h1 className="text-2xl font-bold">Settings</h1>
         <div className="flex gap-3">
           <button
             onClick={handleReset}
@@ -146,7 +146,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ settings, onSettingsChange 
             className="btn-secondary disabled:opacity-50"
           >
             <FiRefreshCw className="w-4 h-4" />
-            Resetuj
+            Reset
           </button>
           <button
             onClick={handleSave}
@@ -154,7 +154,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ settings, onSettingsChange 
             className="btn-primary disabled:opacity-50"
           >
             <FiSave className="w-4 h-4" />
-            Zapisz
+            Save
           </button>
         </div>
       </div>
@@ -172,14 +172,14 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ settings, onSettingsChange 
               <FiMonitor className="w-5 h-5 text-launcher-accent" />
             </div>
             <div>
-              <h2 className="font-semibold">Ustawienia gry</h2>
-              <p className="text-sm text-launcher-textMuted">Rozdzielczość i tryb okna</p>
+              <h2 className="font-semibold">Game Settings</h2>
+              <p className="text-sm text-launcher-textMuted">Window size and mode</p>
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-6">
             <div>
-              <label className="block text-sm font-medium mb-2">Rozdzielczość</label>
+              <label className="block text-sm font-medium mb-2">Resolution</label>
               <div className="flex gap-4">
                 <div className="flex-1">
                   <input
@@ -192,7 +192,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ settings, onSettingsChange 
                       })
                     }
                     className="input"
-                    placeholder="Szerokość"
+                    placeholder="Width"
                   />
                 </div>
                 <span className="flex items-center text-launcher-textDim">×</span>
@@ -207,21 +207,21 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ settings, onSettingsChange 
                       })
                     }
                     className="input"
-                    placeholder="Wysokość"
+                    placeholder="Height"
                   />
                 </div>
               </div>
             </div>
 
             <div>
-              <label className="block text-sm font-medium mb-2">Tryb okna</label>
+              <label className="block text-sm font-medium mb-2">Window mode</label>
               <select
                 value={localSettings.fullscreen ? 'fullscreen' : 'windowed'}
                 onChange={(e) => handleChange('fullscreen', e.target.value === 'fullscreen')}
                 className="input"
               >
-                <option value="windowed">Okno</option>
-                <option value="fullscreen">Pełny ekran</option>
+                <option value="windowed">Windowed</option>
+                <option value="fullscreen">Fullscreen</option>
               </select>
             </div>
           </div>
@@ -239,9 +239,9 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ settings, onSettingsChange 
               <FiCpu className="w-5 h-5 text-purple-500" />
             </div>
             <div>
-              <h2 className="font-semibold">Pamięć RAM</h2>
+              <h2 className="font-semibold">Memory (RAM)</h2>
               <p className="text-sm text-launcher-textMuted">
-                Dostępne: {systemInfo.totalMemory} GB, zalecane: {systemInfo.recommendedMemory} GB
+                Available: {systemInfo.totalMemory} GB, recommended: {systemInfo.recommendedMemory} GB
               </p>
             </div>
           </div>
@@ -286,8 +286,8 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ settings, onSettingsChange 
             <div className="flex items-start gap-2 p-3 bg-launcher-cardHover rounded-lg text-sm">
               <FiInfo className="w-4 h-4 text-launcher-accent mt-0.5 flex-shrink-0" />
               <p className="text-launcher-textMuted">
-                Zalecane jest przydzielenie 25-50% dostępnej pamięci RAM.
-                Zbyt dużo pamięci może spowodować problemy z wydajnością.
+                Allocating 25-50% of available RAM is recommended.
+                Allocating too much can cause performance problems.
               </p>
             </div>
           </div>
@@ -305,14 +305,14 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ settings, onSettingsChange 
               <FiHardDrive className="w-5 h-5 text-green-500" />
             </div>
             <div>
-              <h2 className="font-semibold">Lokalizacje</h2>
-              <p className="text-sm text-launcher-textMuted">Ścieżki do plików gry</p>
+              <h2 className="font-semibold">Locations</h2>
+              <p className="text-sm text-launcher-textMuted">Game file locations</p>
             </div>
           </div>
 
           <div className="space-y-4">
             <div>
-              <label className="block text-sm font-medium mb-2">Folder gry</label>
+              <label className="block text-sm font-medium mb-2">Game folder</label>
               <div className="flex gap-2">
                 <input
                   type="text"
@@ -329,14 +329,14 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ settings, onSettingsChange 
 
             <div>
               <label className="block text-sm font-medium mb-2">
-                Ścieżka do Java (opcjonalnie)
+                Java path (optional)
               </label>
               <div className="flex gap-2">
                 <input
                   type="text"
                   value={localSettings.javaPath || ''}
                   onChange={(e) => handleChange('javaPath', e.target.value || undefined)}
-                  placeholder="Automatycznie wykryj"
+                  placeholder="Auto-detect"
                   className="input flex-1"
                 />
                 <button onClick={handleSelectJava} className="btn-secondary">
@@ -359,9 +359,9 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ settings, onSettingsChange 
               <FiZap className="w-5 h-5 text-orange-500" />
             </div>
             <div>
-              <h2 className="font-semibold">Argumenty JVM</h2>
+              <h2 className="font-semibold">JVM Arguments</h2>
               <p className="text-sm text-launcher-textMuted">
-                Zaawansowane ustawienia Java
+                Advanced Java settings
               </p>
             </div>
           </div>
@@ -378,8 +378,8 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ settings, onSettingsChange 
             <div className="flex items-start gap-2 p-3 bg-red-500/10 border border-red-500/30 rounded-lg text-sm mt-4">
               <FiInfo className="w-4 h-4 text-red-400 mt-0.5 flex-shrink-0" />
               <p className="text-red-400">
-                Wykryto potencjalnie niebezpieczne argumenty JVM (np. -javaagent). 
-                Mogą one załadować dowolny kod z zewnątrz. Używaj tylko jeśli ufasz źródłu.
+                Potentially dangerous JVM arguments detected (e.g. -javaagent). 
+                They can load arbitrary remote code. Only use them if you trust the source.
               </p>
             </div>
           )}
@@ -387,7 +387,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ settings, onSettingsChange 
           <div className="flex items-start gap-2 p-3 bg-launcher-cardHover rounded-lg text-sm mt-4">
             <FiInfo className="w-4 h-4 text-launcher-accent mt-0.5 flex-shrink-0" />
             <p className="text-launcher-textMuted">
-              Domyślne argumenty są już zoptymalizowane. Modyfikuj tylko jeśli wiesz co robisz.
+              The default arguments are already optimized. Only change them if you know what you are doing.
             </p>
           </div>
         </motion.section>
@@ -404,17 +404,17 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ settings, onSettingsChange 
               <FiGlobe className="w-5 h-5 text-blue-500" />
             </div>
             <div>
-              <h2 className="font-semibold">Ustawienia Launchera</h2>
-              <p className="text-sm text-launcher-textMuted">Zachowanie aplikacji</p>
+              <h2 className="font-semibold">Launcher Settings</h2>
+              <p className="text-sm text-launcher-textMuted">Application behavior</p>
             </div>
           </div>
 
           <div className="space-y-4">
             <label className="flex items-center justify-between p-3 bg-launcher-cardHover rounded-lg cursor-pointer hover:bg-launcher-border transition-colors">
               <div>
-                <span className="font-medium">Zamknij launcher po uruchomieniu gry</span>
+                <span className="font-medium">Close launcher after the game starts</span>
                 <p className="text-sm text-launcher-textMuted mt-1">
-                  Automatycznie zamyka launcher gdy gra się uruchomi
+                  Automatically close the launcher once the game starts
                 </p>
               </div>
               <input
@@ -427,9 +427,9 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ settings, onSettingsChange 
 
             <label className="flex items-center justify-between p-3 bg-launcher-cardHover rounded-lg cursor-pointer hover:bg-launcher-border transition-colors">
               <div>
-                <span className="font-medium">Automatyczne aktualizacje</span>
+                <span className="font-medium">Automatic updates</span>
                 <p className="text-sm text-launcher-textMuted mt-1">
-                  Sprawdzaj i instaluj aktualizacje launchera automatycznie
+                  Automatically check for and install launcher updates
                 </p>
               </div>
               <input
@@ -442,9 +442,9 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ settings, onSettingsChange 
 
             <label className="flex items-center justify-between p-3 bg-launcher-cardHover rounded-lg cursor-pointer hover:bg-launcher-border transition-colors">
               <div>
-                <span className="font-medium">Sprawdzaj snapshoty</span>
+                <span className="font-medium">Show snapshots</span>
                 <p className="text-sm text-launcher-textMuted mt-1">
-                  Pokazuj wersje snapshotów w liście wersji
+                  Show snapshot versions in the version list
                 </p>
               </div>
               <input
@@ -457,9 +457,9 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ settings, onSettingsChange 
 
             <label className="flex items-center justify-between p-3 bg-launcher-cardHover rounded-lg cursor-pointer hover:bg-launcher-border transition-colors">
               <div>
-                <span className="font-medium">Sprawdzaj aktualizacje loaderów</span>
+                <span className="font-medium">Check for loader updates</span>
                 <p className="text-sm text-launcher-textMuted mt-1">
-                  Automatycznie powiadamiaj o nowych wersjach Fabric/Forge/NeoForge
+                  Automatically notify about new Fabric/Forge/NeoForge versions
                 </p>
               </div>
               <input
@@ -553,14 +553,14 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ settings, onSettingsChange 
               <FiInfo className="w-5 h-5 text-launcher-textDim" />
             </div>
             <div>
-              <h2 className="font-semibold">O aplikacji</h2>
-              <p className="text-sm text-launcher-textMuted">Informacje o launcherze</p>
+              <h2 className="font-semibold">About</h2>
+              <p className="text-sm text-launcher-textMuted">Launcher information</p>
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-4 text-sm">
             <div className="p-3 bg-launcher-cardHover rounded-lg">
-              <span className="text-launcher-textMuted">Wersja</span>
+              <span className="text-launcher-textMuted">Version</span>
               <p className="font-mono mt-1">1.0.0</p>
             </div>
             <div className="p-3 bg-launcher-cardHover rounded-lg">
@@ -578,7 +578,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ settings, onSettingsChange 
           </div>
 
           <div className="mt-4 pt-4 border-t border-launcher-border text-center text-sm text-launcher-textMuted">
-            © 2024-2026 EnderGate. Nieoficjalny launcher.
+            © 2024-2026 EnderGate. Unofficial launcher.
           </div>
         </motion.section>
       </div>

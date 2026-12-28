@@ -115,7 +115,7 @@ const ModsPage: React.FC<ModsPageProps> = ({ settings }) => {
     } catch (error: any) {
       if (error.name !== 'AbortError') {
         console.error('Search failed:', error);
-        toast.error('Wyszukiwanie nie powiodło się');
+        toast.error('Search failed');
       }
     } finally {
       setIsSearching(false);
@@ -161,23 +161,23 @@ const ModsPage: React.FC<ModsPageProps> = ({ settings }) => {
       // Use targetGameVersion if set, otherwise use filters.gameVersion or first compatible version
       const gameVer = targetGameVersion || filters.gameVersion || version.gameVersions[0];
       await api.mods.install(mod, version, gameVer);
-      toast.success(`Zainstalowano ${mod.name} dla MC ${gameVer}`);
+      toast.success(`Installed ${mod.name} for MC ${gameVer}`);
       setSelectedMod(null);
       loadInstalledMods();
     } catch (error) {
       console.error('Install failed:', error);
-      toast.error(`Nie udało się zainstalować ${mod.name}`);
+      toast.error(`Failed to install ${mod.name}`);
     }
   };
 
   const handleUninstallMod = async (modId: string) => {
     try {
       await api.mods.uninstall(modId);
-      toast.success('Mod został usunięty');
+      toast.success('Mod removed');
       loadInstalledMods();
     } catch (error) {
       console.error('Uninstall failed:', error);
-      toast.error('Nie udało się usunąć moda');
+      toast.error('Failed to remove the mod');
     }
   };
 
@@ -195,7 +195,7 @@ const ModsPage: React.FC<ModsPageProps> = ({ settings }) => {
     <div className="h-full flex flex-col overflow-hidden">
       {/* Header */}
       <div className="p-6 pb-4 border-b border-launcher-border">
-        <h1 className="text-2xl font-bold mb-4">Manager Modów</h1>
+        <h1 className="text-2xl font-bold mb-4">Mod Manager</h1>
 
         {/* Tabs */}
         <div className="flex gap-4 mb-4">
@@ -207,7 +207,7 @@ const ModsPage: React.FC<ModsPageProps> = ({ settings }) => {
                 : 'text-launcher-textMuted hover:bg-launcher-card'
             }`}
           >
-            Szukaj modów
+            Search mods
           </button>
           <button
             onClick={() => setActiveTab('installed')}
@@ -217,7 +217,7 @@ const ModsPage: React.FC<ModsPageProps> = ({ settings }) => {
                 : 'text-launcher-textMuted hover:bg-launcher-card'
             }`}
           >
-            Zainstalowane ({installedMods.length})
+            Installed ({installedMods.length})
           </button>
         </div>
 
@@ -231,7 +231,7 @@ const ModsPage: React.FC<ModsPageProps> = ({ settings }) => {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-                placeholder="Szukaj modów..."
+                placeholder="Search mods..."
                 className="input pl-11"
               />
             </div>
@@ -242,14 +242,14 @@ const ModsPage: React.FC<ModsPageProps> = ({ settings }) => {
               }`}
             >
               <FiFilter className="w-4 h-4" />
-              Filtry
+              Filters
             </button>
             <button
               onClick={handleSearch}
               disabled={isSearching}
               className="btn-primary"
             >
-              {isSearching ? 'Szukanie...' : 'Szukaj'}
+              {isSearching ? 'Searching...' : 'Search'}
             </button>
           </div>
         )}
@@ -265,7 +265,7 @@ const ModsPage: React.FC<ModsPageProps> = ({ settings }) => {
             >
               <div className="grid grid-cols-4 gap-4 mt-4 pt-4 border-t border-launcher-border">
                 <div>
-                  <label className="block text-sm font-medium mb-2">Źródło</label>
+                  <label className="block text-sm font-medium mb-2">Source</label>
                   <select
                     value={filters.source}
                     onChange={(e) =>
@@ -273,20 +273,20 @@ const ModsPage: React.FC<ModsPageProps> = ({ settings }) => {
                     }
                     className="input"
                   >
-                    <option value="all">Wszystkie</option>
+                    <option value="all">All</option>
                     <option value="curseforge">CurseForge</option>
                     <option value="modrinth">Modrinth</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-2">Wersja gry</label>
+                  <label className="block text-sm font-medium mb-2">Game version</label>
                   <input
                     type="text"
                     value={filters.gameVersion || ''}
                     onChange={(e) =>
                       setFilters({ ...filters, gameVersion: e.target.value })
                     }
-                    placeholder="np. 1.20.4"
+                    placeholder="e.g. 1.20.4"
                     className="input"
                   />
                 </div>
@@ -302,14 +302,14 @@ const ModsPage: React.FC<ModsPageProps> = ({ settings }) => {
                     }
                     className="input"
                   >
-                    <option value="">Wszystkie</option>
+                    <option value="">All</option>
                     <option value="fabric">Fabric</option>
                     <option value="forge">Forge</option>
                     <option value="neoforge">NeoForge</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-2">Sortuj</label>
+                  <label className="block text-sm font-medium mb-2">Sort by</label>
                   <select
                     value={filters.sortBy}
                     onChange={(e) =>
@@ -317,10 +317,10 @@ const ModsPage: React.FC<ModsPageProps> = ({ settings }) => {
                     }
                     className="input"
                   >
-                    <option value="relevance">Trafność</option>
-                    <option value="downloads">Pobrania</option>
-                    <option value="updated">Aktualizacja</option>
-                    <option value="newest">Najnowsze</option>
+                    <option value="relevance">Relevance</option>
+                    <option value="downloads">Downloads</option>
+                    <option value="updated">Updated</option>
+                    <option value="newest">Newest</option>
                   </select>
                 </div>
               </div>
@@ -333,9 +333,9 @@ const ModsPage: React.FC<ModsPageProps> = ({ settings }) => {
           <div className="mt-4 p-4 bg-launcher-warning/10 border border-launcher-warning/30 rounded-lg flex items-start gap-3">
             <FiAlertTriangle className="w-5 h-5 text-launcher-warning flex-shrink-0 mt-0.5" />
             <div>
-              <h3 className="font-medium text-launcher-warning">Wykryto konflikty modów</h3>
+              <h3 className="font-medium text-launcher-warning">Mod conflicts detected</h3>
               <p className="text-sm text-launcher-textMuted mt-1">
-                Znaleziono {conflicts.length} konflikt(ów). Sprawdź zainstalowane mody.
+                Found {conflicts.length} conflict(s). Check your installed mods.
               </p>
             </div>
           </div>
@@ -393,7 +393,7 @@ const ModsPage: React.FC<ModsPageProps> = ({ settings }) => {
             {searchResults.length === 0 && !isSearching && (
               <div className="col-span-full text-center py-12 text-launcher-textMuted">
                 <FiSearch className="w-12 h-12 mx-auto mb-4 opacity-50" />
-                <p>Wyszukaj mody powyżej</p>
+                <p>Search for mods above</p>
               </div>
             )}
           </div>
@@ -401,16 +401,16 @@ const ModsPage: React.FC<ModsPageProps> = ({ settings }) => {
           <div className="space-y-6">
             {/* Version filter for installed mods */}
             <div className="flex items-center gap-4 pb-4 border-b border-launcher-border">
-              <label className="text-sm font-medium">Filtruj wg wersji:</label>
+              <label className="text-sm font-medium">Filter by version:</label>
               <select
                 value={selectedVersionFilter}
                 onChange={(e) => setSelectedVersionFilter(e.target.value)}
                 className="input w-48"
               >
-                <option value="all">Wszystkie wersje</option>
+                <option value="all">All versions</option>
                 {Object.keys(modsByVersion).sort().reverse().map(ver => (
                   <option key={ver} value={ver}>
-                    {ver === 'unknown' ? 'Nieznana' : ver} ({modsByVersion[ver].length})
+                    {ver === 'unknown' ? 'Unknown' : ver} ({modsByVersion[ver].length})
                   </option>
                 ))}
               </select>
@@ -425,10 +425,10 @@ const ModsPage: React.FC<ModsPageProps> = ({ settings }) => {
                   <div key={version} className="space-y-3">
                     <h3 className="text-lg font-semibold flex items-center gap-2">
                       <span className="px-3 py-1 bg-launcher-accent/20 text-launcher-accent rounded-lg">
-                        MC {version === 'unknown' ? 'Nieznana wersja' : version}
+                        MC {version === 'unknown' ? 'Unknown version' : version}
                       </span>
                       <span className="text-sm text-launcher-textMuted">
-                        ({versionMods.length} {versionMods.length === 1 ? 'mod' : 'modów'})
+                        ({versionMods.length} {versionMods.length === 1 ? 'mod' : 'mods'})
                       </span>
                     </h3>
                     <div className="space-y-2">
@@ -501,7 +501,7 @@ const ModsPage: React.FC<ModsPageProps> = ({ settings }) => {
             ) : (
               <div className="text-center py-12 text-launcher-textMuted">
                 <FiDownload className="w-12 h-12 mx-auto mb-4 opacity-50" />
-                <p>Brak zainstalowanych modów</p>
+                <p>No installed mods</p>
               </div>
             )}
           </div>
@@ -547,7 +547,7 @@ const ModsPage: React.FC<ModsPageProps> = ({ settings }) => {
                     <div className="flex items-center gap-4 mt-2">
                       <span className="flex items-center gap-1 text-sm text-launcher-textDim">
                         <FiDownload className="w-4 h-4" />
-                        {formatDownloads(selectedMod.downloads)} pobrań
+                        {formatDownloads(selectedMod.downloads)} downloads
                       </span>
                       {selectedMod.websiteUrl && (
                         <button
@@ -555,7 +555,7 @@ const ModsPage: React.FC<ModsPageProps> = ({ settings }) => {
                           className="flex items-center gap-1 text-sm text-launcher-accent hover:underline"
                         >
                           <FiExternalLink className="w-4 h-4" />
-                          Strona moda
+                          Mod page
                         </button>
                       )}
                     </div>
@@ -576,7 +576,7 @@ const ModsPage: React.FC<ModsPageProps> = ({ settings }) => {
 
               {/* Versions */}
               <div className="flex-1 overflow-auto p-6">
-                <h3 className="font-semibold mb-4">Dostępne wersje</h3>
+                <h3 className="font-semibold mb-4">Available versions</h3>
                 <div className="space-y-2">
                   {selectedModVersions.slice(0, 20).map((version) => (
                     <div
@@ -619,7 +619,7 @@ const ModsPage: React.FC<ModsPageProps> = ({ settings }) => {
               {downloadProgress && (
                 <div className="p-6 border-t border-launcher-border">
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm">Pobieranie {downloadProgress.name}...</span>
+                    <span className="text-sm">Downloading {downloadProgress.name}...</span>
                     <span className="text-sm text-launcher-textMuted">
                       {downloadProgress.percentage}%
                     </span>

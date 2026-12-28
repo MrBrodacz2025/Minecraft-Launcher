@@ -7,6 +7,7 @@ import Store from 'electron-store';
 
 import { curseForgeAPI } from '../api/CurseForgeAPI';
 import { modrinthAPI } from '../api/ModrinthAPI';
+import { assertFileHash, IntegrityError, normalizeHash, resolveInside } from '../services/Integrity';
 import { SettingsService } from '../services/SettingsService';
 import { getLauncherDirectory } from '../shared/constants';
 import type {
@@ -418,6 +419,37 @@ export class ModManager {
   /**
    * VULN-006: Verify file integrity using hash comparison
    */
+  /**
+   * Mod filenames arrive from a remote index and must not become a directory
+   * traversal into the version tree.
+   */
+  private resolveModPath(modsDir: string, filename: unknown, fallbackId: string): string | null {
+    const raw = typeof filename === 'string' ? filename : '';
+    const safe = /^[A-Za-z0-9][A-Za-z0-9._ ()+-]{0,200}\.jar$/i.test(raw) ? raw : `${fallbackId}.jar`;
+    const target = resolveInside(modsDir, safe);
+
+    if (!target) {
+      log.warn(`Rejected mod filename outside the mods directory: ${raw}`);
+      return null;
+    }
+    return target;
+  }
+
+  /** Modrinth publishes sha1 + sha512 per file; these JARs reach the classpath. */
+  private async verifyDownloadedMod(modPath: string, file: unknown, label: string): Promise<void> {
+    const hashes = (file as { hashes?: { sha1?: string; sha512?: string } } | undefined)?.hashes;
+    const sha512 = normalizeHash(hashes?.sha512, 'sha512');
+    const sha1 = normalizeHash(hashes?.sha1, 'sha1');
+
+    if (sha512) {
+      await assertFileHash(modPath, sha512, 'sha512', label);
+    } else if (sha1) {
+      await assertFileHash(modPath, sha1, 'sha1', label);
+    } else {
+      log.warn(`${label}: index published no file hash, integrity unverified`);
+    }
+  }
+
   private async verifyFileHash(
     filePath: string,
     expectedHash: string,
@@ -685,7 +717,8 @@ export class ModManager {
 
           if (!file) continue;
 
-          const modPath = path.join(versionDir, file.filename);
+          const modPath = this.resolveModPath(versionDir, file.filename, mod.projectId);
+          if (!modPath) continue;
 
           // Download
           log.info(`Downloading ${mod.name}: ${file.filename}`);
@@ -695,8 +728,10 @@ export class ModManager {
           });
 
           fs.writeFileSync(modPath, Buffer.from(fileResponse.data));
+          await this.verifyDownloadedMod(modPath, file, mod.name);
           log.info(`Installed ${mod.name} for ${gameVersion}`);
         } catch (modError) {
+          if (modError instanceof IntegrityError) throw modError;
           log.warn(`Failed to install ${mod.name}:`, modError);
         }
       }
@@ -776,7 +811,8 @@ export class ModManager {
 
         if (!file) continue;
 
-        const modPath = path.join(versionDir, file.filename);
+        const modPath = this.resolveModPath(versionDir, file.filename, mod.projectId);
+        if (!modPath) continue;
 
         // Skip if already exists
         if (fs.existsSync(modPath)) {
@@ -791,8 +827,10 @@ export class ModManager {
         });
 
         fs.writeFileSync(modPath, Buffer.from(fileResponse.data));
+        await this.verifyDownloadedMod(modPath, file, mod.name);
         log.info(`Installed ${mod.name} for ${gameVersion}`);
       } catch (modError) {
+        if (modError instanceof IntegrityError) throw modError;
         log.warn(`Failed to install ${mod.name}:`, modError);
       }
     }

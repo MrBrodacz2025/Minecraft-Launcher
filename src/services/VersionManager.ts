@@ -3,9 +3,9 @@ import * as path from 'path';
 import * as crypto from 'crypto';
 import axios from 'axios';
 import log from 'electron-log';
-import AdmZip from 'adm-zip';
 
 import { minecraftAPI } from '../api/MinecraftAPI';
+import { assertFileHash, IntegrityError, safeExtractZip } from './Integrity';
 import { getDefaultGameDirectory, MINECRAFT_RESOURCES_URL, MINECRAFT_LIBRARIES_URL } from '../shared/constants';
 import type {
   MinecraftVersion,
@@ -143,7 +143,7 @@ export class VersionManager {
       percentage: 0,
     });
 
-    await this.downloadFile(clientDownload.url, clientPath, (downloaded, total, speed) => {
+    await this.downloadAndVerify(clientDownload.url, clientPath, clientDownload.sha1, `Minecraft ${versionDetails.id} client`, (downloaded, total, speed) => {
       onProgress?.({
         type: 'version',
         name: `Minecraft ${versionDetails.id}`,
@@ -190,11 +190,14 @@ export class VersionManager {
 
       try {
         const url = artifact.url || `${MINECRAFT_LIBRARIES_URL}/${artifact.path}`;
-        await this.downloadFile(url, libPath);
-        downloadedCount++;
+        await this.downloadAndVerify(url, libPath, artifact.sha1, `Library ${library.name}`);
       } catch (error) {
+        if (error instanceof IntegrityError) throw error;
         log.warn(`Failed to download library ${library.name}:`, error);
+        continue;
       }
+
+      downloadedCount++;
     }
 
     // Handle native libraries
@@ -243,25 +246,13 @@ export class VersionManager {
       if (!nativePath || !fs.existsSync(nativePath)) continue;
 
       try {
-        const zip = new AdmZip(nativePath);
-        const entries = zip.getEntries();
-
-        for (const entry of entries) {
-          // Skip META-INF
-          if (entry.entryName.startsWith('META-INF/')) continue;
-          
-          // Skip excluded files
-          if (library.extract?.exclude?.some((ex) => entry.entryName.startsWith(ex))) {
-            continue;
-          }
-
-          const extractPath = path.join(nativesDir, entry.entryName);
-          if (!entry.isDirectory) {
-            fs.mkdirSync(path.dirname(extractPath), { recursive: true });
-            fs.writeFileSync(extractPath, entry.getData());
-          }
-        }
-        log.info(`Extracted natives from ${path.basename(nativePath)}`);
+        // Entry names come from a downloaded JAR: they must never be joined raw.
+        safeExtractZip(nativePath, nativesDir, {
+          label: path.basename(nativePath),
+          skipEntry: (entryName) =>
+            entryName.toUpperCase().startsWith('META-INF/') ||
+            (library.extract?.exclude ?? []).some((excluded) => entryName.startsWith(excluded)),
+        });
       } catch (error) {
         log.warn(`Failed to extract natives from ${nativePath}:`, error);
       }
@@ -355,9 +346,10 @@ export class VersionManager {
 
       try {
         const url = `${MINECRAFT_RESOURCES_URL}/${hashPrefix}/${asset.hash}`;
-        await this.downloadFile(url, assetPath);
+        await this.downloadAndVerify(url, assetPath, asset.hash, `Asset ${asset.hash.slice(0, 12)}`);
         downloadedCount++;
       } catch (error) {
+        if (error instanceof IntegrityError) throw error;
         log.warn(`Failed to download asset ${asset.hash}:`, error);
       }
     }
@@ -415,11 +407,15 @@ export class VersionManager {
     if (!library.rules) return true;
 
     const platform = this.getPlatform();
+    // Same JVM-reported architecture naming as the launcher's rule check: an
+    // "x86" rule is for 32-bit runtimes only.
+    const jvmArch = process.arch === 'x64' ? 'amd64' : process.arch === 'arm64' ? 'aarch64' : process.arch;
     let allowed = false;
 
     for (const rule of library.rules) {
       if (rule.os) {
         if (rule.os.name && rule.os.name !== platform) continue;
+        if (rule.os.arch && rule.os.arch !== jvmArch) continue;
       }
 
       allowed = rule.action === 'allow';
@@ -433,6 +429,36 @@ export class VersionManager {
     if (platform === 'win32') return 'windows';
     if (platform === 'darwin') return 'osx';
     return 'linux';
+  }
+
+  /**
+   * Downloads a Mojang artifact and requires it to match the published sha1.
+   * A mismatch is retried once (flaky mirrors do truncate) and then aborts the
+   * install rather than leaving an unverified file on the classpath.
+   */
+  private async downloadAndVerify(
+    url: string,
+    destPath: string,
+    expectedSha1: string | undefined,
+    label: string,
+    onProgress?: (downloaded: number, total: number, speed: number) => void
+  ): Promise<void> {
+    if (!expectedSha1) {
+      await this.downloadFile(url, destPath, onProgress);
+      log.warn(`${label}: manifest published no sha1, integrity cannot be checked`);
+      return;
+    }
+
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      await this.downloadFile(url, destPath, attempt === 1 ? onProgress : undefined);
+      try {
+        await assertFileHash(destPath, expectedSha1, 'sha1', label);
+        return;
+      } catch (error) {
+        if (attempt === 2) throw error;
+        log.warn(`${label}: sha1 mismatch after download, retrying once`);
+      }
+    }
   }
 
   private async downloadFile(

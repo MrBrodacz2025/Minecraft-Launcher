@@ -3,8 +3,9 @@ import * as path from 'path';
 import * as https from 'https';
 import { app } from 'electron';
 import log from 'electron-log';
-import { Extract } from 'unzipper';
-import { pipeline } from 'stream/promises';
+
+import { assertFileHash, fetchSidecarHash, safeExtractTarGz, safeExtractZip } from './Integrity';
+import { validateJavaExecutable } from './PathPolicy';
 
 interface AdoptiumRelease {
   binary: {
@@ -60,12 +61,20 @@ export class JavaService {
   }
 
   /**
-   * Get required Java version for Minecraft version
+   * Get required Java version for Minecraft version.
+   * `preferredMajor` comes from the version manifest (javaVersion.majorVersion) and
+   * wins: Mojang's newer version ids ("26.4.1") cannot be mapped by parsing.
    */
-  getRequiredJavaVersion(mcVersion: string): number {
+  getRequiredJavaVersion(mcVersion: string, preferredMajor?: number): number {
+    if (typeof preferredMajor === 'number' && preferredMajor >= 8) {
+      return preferredMajor;
+    }
+
     const parts = mcVersion.split('.');
-    const major = parseInt(parts[1] || '0', 10);
-    
+    const first = parseInt(parts[0], 10);
+    // "1.21.4" carries the release in the second component, "26.4.1" in the first.
+    const major = first > 1 ? first : parseInt(parts[1] || '0', 10);
+
     // MC 1.21+ requires Java 21
     if (major >= 21) {
       return 21;
@@ -152,6 +161,12 @@ export class JavaService {
     const fileName = release.binary.package.name;
     const totalSize = release.binary.package.size;
 
+    // Adoptium publishes the SHA256 inline; fall back to the checksum sidecar.
+    let expectedChecksum = release.binary.package.checksum;
+    if (!expectedChecksum && release.binary.package.checksum_link) {
+      expectedChecksum = (await fetchSidecarHash(downloadUrl, 'sha256')) || '';
+    }
+
     log.info(`Downloading from: ${downloadUrl}`);
     log.info(`File: ${fileName}, Size: ${Math.round(totalSize / 1024 / 1024)}MB`);
 
@@ -167,13 +182,20 @@ export class JavaService {
     // Download file
     await this.downloadFile(downloadUrl, tempFile, totalSize, onProgress);
 
-    log.info('Download complete, extracting...');
+    // The JDK we are about to spawn must be the one Eclipse published.
+    log.info('Verifying JDK archive checksum...');
+    await assertFileHash(tempFile, expectedChecksum, 'sha256', `Java ${version} archive`);
+
+    log.info('Checksum OK, extracting...');
 
     // Extract based on file type
     if (fileName.endsWith('.zip')) {
-      await this.extractZip(tempFile, tempDir);
+      safeExtractZip(tempFile, tempDir, { label: fileName });
     } else if (fileName.endsWith('.tar.gz')) {
-      await this.extractTarGz(tempFile, tempDir);
+      await safeExtractTarGz(tempFile, tempDir, fileName);
+    } else {
+      fs.rmSync(tempFile, { force: true });
+      throw new Error(`Unsupported Java archive format: ${fileName}`);
     }
 
     // Find extracted folder and move to target
@@ -207,6 +229,13 @@ export class JavaService {
     }
 
     const javaPath = this.getJavaPath(version);
+
+    // Fail loudly at install time if the managed JDK would be rejected at launch.
+    const verdict = validateJavaExecutable(javaPath);
+    if (!verdict.ok) {
+      throw new Error(`Installed Java ${version} failed the path policy: ${verdict.reason}`);
+    }
+
     log.info(`Java ${version} installed successfully at: ${javaPath}`);
 
     return javaPath;
@@ -286,37 +315,15 @@ export class JavaService {
     });
   }
 
-  private async extractZip(zipPath: string, destDir: string): Promise<void> {
-    const unzipper = await import('unzipper');
-    await pipeline(
-      fs.createReadStream(zipPath),
-      unzipper.Extract({ path: destDir })
-    );
-  }
-
-  private async extractTarGz(tarPath: string, destDir: string): Promise<void> {
-    // For tar.gz, we need to use a different approach
-    // Using child_process for simplicity
-    const { exec } = require('child_process');
-    const { promisify } = require('util');
-    const execAsync = promisify(exec);
-
-    if (process.platform === 'win32') {
-      // Use tar on Windows 10+
-      await execAsync(`tar -xzf "${tarPath}" -C "${destDir}"`);
-    } else {
-      await execAsync(`tar -xzf "${tarPath}" -C "${destDir}"`);
-    }
-  }
-
   /**
    * Get or download Java for Minecraft version
    */
   async ensureJavaForMinecraft(
     mcVersion: string,
-    onProgress?: (progress: { downloaded: number; total: number; percentage: number }) => void
+    onProgress?: (progress: { downloaded: number; total: number; percentage: number }) => void,
+    preferredMajor?: number
   ): Promise<string> {
-    const requiredVersion = this.getRequiredJavaVersion(mcVersion);
+    const requiredVersion = this.getRequiredJavaVersion(mcVersion, preferredMajor);
     
     // Check if already installed
     if (this.isJavaInstalled(requiredVersion)) {

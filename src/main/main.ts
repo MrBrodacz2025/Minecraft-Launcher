@@ -12,7 +12,7 @@ import { discordRPC } from '../services/DiscordRPCService';
 // Configure logging
 log.transports.file.level = 'debug';
 log.transports.console.level = 'debug';
-log.catchErrors();
+log.errorHandler.startCatching();
 
 let mainWindow: BrowserWindow | null = null;
 let loaderManager: LoaderManager | null = null;
@@ -41,7 +41,10 @@ async function createWindow(): Promise<void> {
       sandbox: true,
       preload: path.join(__dirname, 'preload.js'),
     },
-    icon: path.join(__dirname, '../../assets/icon.png'),
+    // Packaged builds ship assets as extraResources, not next to the asar.
+    icon: app.isPackaged
+      ? path.join(process.resourcesPath, 'assets', 'icon.png')
+      : path.join(__dirname, '../../../assets/icon.png'),
   });
 
   // Setup IPC handlers

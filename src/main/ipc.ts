@@ -1,3 +1,4 @@
+import * as path from 'path';
 import { ipcMain, BrowserWindow, dialog, shell, app } from 'electron';
 import log from 'electron-log';
 import { z } from 'zod';
@@ -13,6 +14,7 @@ import { SettingsService } from '../services/SettingsService';
 import { StatusService } from '../services/StatusService';
 import { UpdaterService } from '../updater/UpdaterService';
 import { discordRPC } from '../services/DiscordRPCService';
+import { approveDirectory, bootstrapTrustedPaths } from '../services/PathPolicy';
 import {
   validateIpcParam,
   versionIdSchema,
@@ -59,6 +61,10 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
   modpackManager = new ModpackManager(settingsService);
   launcherService = new MinecraftLauncherService(mainWindow);
   statusService = new StatusService();
+
+  // A game directory chosen before the path policy existed stays usable, so an
+  // upgrade cannot lock someone out of their own installs.
+  bootstrapTrustedPaths(settingsService.getGameDirectory());
 
   // ==================== AUTH ====================
   ipcMain.handle(IPC_CHANNELS.AUTH_LOGIN, async () => {
@@ -598,7 +604,12 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
     const result = await dialog.showOpenDialog(mainWindow, {
       properties: ['openDirectory'],
     });
-    return result.canceled ? null : result.filePaths[0];
+    if (result.canceled) return null;
+
+    // A folder picked by a human in a native dialog is what authorises the path
+    // policy later; the renderer cannot add to that list on its own.
+    approveDirectory(result.filePaths[0]);
+    return result.filePaths[0];
   });
 
   ipcMain.handle('utils:selectFile', async (_event, options?: { filters?: { name: string; extensions: string[] }[] }) => {
@@ -606,7 +617,13 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
       properties: ['openFile'],
       filters: options?.filters || [{ name: 'All Files', extensions: ['*'] }],
     });
-    return result.canceled ? null : result.filePaths[0];
+    if (result.canceled) return null;
+
+    const selected = result.filePaths[0];
+    if (/^(java|javaw)(\.exe)?$/i.test(path.basename(selected))) {
+      approveDirectory(path.dirname(selected));
+    }
+    return selected;
   });
 
   ipcMain.handle('utils:getAppVersion', () => {

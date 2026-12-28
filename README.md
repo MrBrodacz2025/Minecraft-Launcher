@@ -289,9 +289,9 @@ Artifacts are output to `dist-app/`.
 The project includes a **GitHub Actions** workflow (`.github/workflows/build.yml`) that automatically builds for all platforms when a tag is pushed:
 
 ```bash
-git tag v1.0.0
-git push origin v1.0.0
-# → GitHub Actions builds Windows + Linux + macOS and creates a draft Release
+git tag v1.1.0
+git push origin v1.1.0
+# → GitHub Actions builds Windows + Linux + macOS and attaches the artifacts to the Release
 ```
 
 <br />
@@ -394,7 +394,7 @@ Details: [docs/TRANSLATIONS.md](docs/TRANSLATIONS.md)
 |:------|:-----------|
 | Forge 1.17.x requires Java 16+ | Install the appropriate Java version |
 | macOS unidentified developer warning | Settings → Privacy & Security → Open Anyway |
-| Linux AppImage sandbox | Run with `--no-sandbox` |
+| Linux AppImage sandbox on distros with unprivileged user namespaces disabled | Enable them (`sysctl kernel.unprivileged_userns_clone=1`) or run with `--no-sandbox` |
 
 <br />
 

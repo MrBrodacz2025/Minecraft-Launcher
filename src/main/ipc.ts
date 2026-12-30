@@ -1,5 +1,5 @@
 import * as path from 'path';
-import { ipcMain, BrowserWindow, dialog, shell, app } from 'electron';
+import { ipcMain, BrowserWindow, dialog, shell, app, IpcMainInvokeEvent } from 'electron';
 import log from 'electron-log';
 import { z } from 'zod';
 
@@ -15,6 +15,7 @@ import { StatusService } from '../services/StatusService';
 import { UpdaterService } from '../updater/UpdaterService';
 import { discordRPC } from '../services/DiscordRPCService';
 import { approveDirectory, bootstrapTrustedPaths } from '../services/PathPolicy';
+import { isAllowedExternalUrl } from '../services/UrlPolicy';
 import {
   validateIpcParam,
   versionIdSchema,
@@ -66,8 +67,23 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
   // upgrade cannot lock someone out of their own installs.
   bootstrapTrustedPaths(settingsService.getGameDirectory());
 
+  // Every handler must come from the launcher's own top-level frame; calls from
+  // another webContents or an embedded frame are rejected before any work starts.
+  const handle = (
+    channel: string,
+    listener: (event: IpcMainInvokeEvent, ...args: any[]) => unknown
+  ): void => {
+    ipcMain.handle(channel, (event, ...args) => {
+      if (event.sender !== mainWindow.webContents || event.senderFrame !== mainWindow.webContents.mainFrame) {
+        log.warn(`IPC: rejected "${channel}" from untrusted sender`);
+        throw new Error(`IPC call on "${channel}" rejected: untrusted sender`);
+      }
+      return listener(event, ...args);
+    });
+  };
+
   // ==================== AUTH ====================
-  ipcMain.handle(IPC_CHANNELS.AUTH_LOGIN, async () => {
+  handle(IPC_CHANNELS.AUTH_LOGIN, async () => {
     try {
       log.info('Auth: Starting login process');
       return await authService.login();
@@ -77,7 +93,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
     }
   });
 
-  ipcMain.handle(IPC_CHANNELS.AUTH_LOGOUT, async () => {
+  handle(IPC_CHANNELS.AUTH_LOGOUT, async () => {
     try {
       log.info('Auth: Logging out');
       await authService.logout();
@@ -87,7 +103,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
     }
   });
 
-  ipcMain.handle(IPC_CHANNELS.AUTH_REFRESH, async () => {
+  handle(IPC_CHANNELS.AUTH_REFRESH, async () => {
     try {
       log.info('Auth: Refreshing token');
       return await authService.refresh();
@@ -97,7 +113,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
     }
   });
 
-  ipcMain.handle(IPC_CHANNELS.AUTH_GET_PROFILE, async () => {
+  handle(IPC_CHANNELS.AUTH_GET_PROFILE, async () => {
     try {
       return await authService.getProfile();
     } catch (error) {
@@ -107,7 +123,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
   });
 
   // ==================== VERSIONS ====================
-  ipcMain.handle(IPC_CHANNELS.VERSIONS_GET_ALL, async () => {
+  handle(IPC_CHANNELS.VERSIONS_GET_ALL, async () => {
     try {
       return await versionManager.getAllVersions();
     } catch (error) {
@@ -116,7 +132,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
     }
   });
 
-  ipcMain.handle(IPC_CHANNELS.VERSIONS_GET_DETAILS, async (_event, versionId: unknown) => {
+  handle(IPC_CHANNELS.VERSIONS_GET_DETAILS, async (_event, versionId: unknown) => {
     try {
       const id = validateIpcParam(versionIdSchema, versionId, 'versionId');
       return await versionManager.getVersionDetails(id);
@@ -126,7 +142,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
     }
   });
 
-  ipcMain.handle(IPC_CHANNELS.VERSIONS_GET_INSTALLED, async () => {
+  handle(IPC_CHANNELS.VERSIONS_GET_INSTALLED, async () => {
     try {
       return await versionManager.getInstalledVersions();
     } catch (error) {
@@ -135,7 +151,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
     }
   });
 
-  ipcMain.handle(IPC_CHANNELS.VERSIONS_INSTALL, async (_event, versionId: unknown) => {
+  handle(IPC_CHANNELS.VERSIONS_INSTALL, async (_event, versionId: unknown) => {
     try {
       const id = validateIpcParam(versionIdSchema, versionId, 'versionId');
       log.info(`Versions: Installing version ${id}`);
@@ -148,7 +164,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
     }
   });
 
-  ipcMain.handle(IPC_CHANNELS.VERSIONS_VERIFY, async (_event, versionId: unknown) => {
+  handle(IPC_CHANNELS.VERSIONS_VERIFY, async (_event, versionId: unknown) => {
     try {
       const id = validateIpcParam(versionIdSchema, versionId, 'versionId');
       return await versionManager.verifyVersion(id);
@@ -159,7 +175,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
   });
 
   // ==================== LOADERS ====================
-  ipcMain.handle(IPC_CHANNELS.LOADERS_GET_AVAILABLE, async (_event, minecraftVersion: unknown) => {
+  handle(IPC_CHANNELS.LOADERS_GET_AVAILABLE, async (_event, minecraftVersion: unknown) => {
     try {
       const mcVersion = validateIpcParam(versionIdSchema, minecraftVersion, 'minecraftVersion');
       return await loaderManager.getAvailableLoaders(mcVersion);
@@ -169,7 +185,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
     }
   });
 
-  ipcMain.handle(
+  handle(
     IPC_CHANNELS.LOADERS_INSTALL,
     async (_event, loader: unknown, minecraftVersion: unknown, loaderVersion: unknown) => {
       try {
@@ -187,7 +203,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
     }
   );
 
-  ipcMain.handle(IPC_CHANNELS.LOADERS_CHECK_UPDATES, async () => {
+  handle(IPC_CHANNELS.LOADERS_CHECK_UPDATES, async () => {
     try {
       return await loaderManager.checkForUpdates();
     } catch (error) {
@@ -197,7 +213,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
   });
 
   // ==================== MODS ====================
-  ipcMain.handle(IPC_CHANNELS.MODS_SEARCH, async (_event, query: unknown, filters: unknown) => {
+  handle(IPC_CHANNELS.MODS_SEARCH, async (_event, query: unknown, filters: unknown) => {
     try {
       const validQuery = validateIpcParam(z.string().min(0).max(200), query, 'query');
       const validFilters = validateIpcParam(modSearchFiltersSchema, filters, 'filters');
@@ -208,7 +224,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
     }
   });
 
-  ipcMain.handle(IPC_CHANNELS.MODS_INSTALL, async (_event, mod: unknown, version: unknown, gameVersion?: unknown) => {
+  handle(IPC_CHANNELS.MODS_INSTALL, async (_event, mod: unknown, version: unknown, gameVersion?: unknown) => {
     try {
       const validMod = validateIpcParam(modSchema, mod, 'mod');
       const validVersion = validateIpcParam(modVersionSchema, version, 'modVersion');
@@ -223,7 +239,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
     }
   });
 
-  ipcMain.handle(IPC_CHANNELS.MODS_UNINSTALL, async (_event, modId: unknown) => {
+  handle(IPC_CHANNELS.MODS_UNINSTALL, async (_event, modId: unknown) => {
     try {
       const id = validateIpcParam(z.string().min(1).max(200), modId, 'modId');
       log.info(`Mods: Uninstalling mod ${id}`);
@@ -234,7 +250,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
     }
   });
 
-  ipcMain.handle(IPC_CHANNELS.MODS_GET_INSTALLED, async () => {
+  handle(IPC_CHANNELS.MODS_GET_INSTALLED, async () => {
     try {
       return await modManager.getInstalledMods();
     } catch (error) {
@@ -243,7 +259,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
     }
   });
 
-  ipcMain.handle(IPC_CHANNELS.MODS_CHECK_CONFLICTS, async () => {
+  handle(IPC_CHANNELS.MODS_CHECK_CONFLICTS, async () => {
     try {
       return await modManager.checkConflicts();
     } catch (error) {
@@ -252,7 +268,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
     }
   });
 
-  ipcMain.handle(IPC_CHANNELS.MODS_GET_DEPENDENCIES, async (_event, modVersion: unknown) => {
+  handle(IPC_CHANNELS.MODS_GET_DEPENDENCIES, async (_event, modVersion: unknown) => {
     try {
       const validVersion = validateIpcParam(modVersionSchema, modVersion, 'modVersion');
       return await modManager.getDependencies(validVersion as ModVersion);
@@ -262,7 +278,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
     }
   });
 
-  ipcMain.handle(IPC_CHANNELS.MODS_GET_BY_VERSION, async () => {
+  handle(IPC_CHANNELS.MODS_GET_BY_VERSION, async () => {
     try {
       const grouped = await modManager.getModsByVersion();
       // Convert Map to object for IPC
@@ -277,7 +293,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
     }
   });
 
-  ipcMain.handle(IPC_CHANNELS.MODS_SCAN_FOLDERS, async () => {
+  handle(IPC_CHANNELS.MODS_SCAN_FOLDERS, async () => {
     try {
       return await modManager.scanModsFolders();
     } catch (error) {
@@ -286,7 +302,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
     }
   });
 
-  ipcMain.handle(IPC_CHANNELS.MODS_ORGANIZE, async (_event, version: unknown) => {
+  handle(IPC_CHANNELS.MODS_ORGANIZE, async (_event, version: unknown) => {
     try {
       const validVersion = validateIpcParam(z.string().min(1).max(50), version, 'version');
       await modManager.organizeMods(validVersion);
@@ -296,7 +312,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
     }
   });
 
-  ipcMain.handle(IPC_CHANNELS.MODS_ACTIVATE_VERSION, async (_event, version: unknown) => {
+  handle(IPC_CHANNELS.MODS_ACTIVATE_VERSION, async (_event, version: unknown) => {
     try {
       const validVersion = validateIpcParam(z.string().min(1).max(50), version, 'version');
       await modManager.activateModsForVersion(validVersion);
@@ -307,7 +323,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
   });
 
   // ==================== MODPACKS ====================
-  ipcMain.handle(IPC_CHANNELS.MODPACKS_SEARCH, async (_event, query: unknown, filters: unknown) => {
+  handle(IPC_CHANNELS.MODPACKS_SEARCH, async (_event, query: unknown, filters: unknown) => {
     try {
       const validQuery = validateIpcParam(z.string().min(0).max(200), query, 'query');
       const validFilters = validateIpcParam(modpackSearchFiltersSchema, filters, 'filters');
@@ -318,7 +334,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
     }
   });
 
-  ipcMain.handle(IPC_CHANNELS.MODPACKS_GET_DETAILS, async (_event, modpackId: unknown, source: unknown) => {
+  handle(IPC_CHANNELS.MODPACKS_GET_DETAILS, async (_event, modpackId: unknown, source: unknown) => {
     try {
       const id = validateIpcParam(z.string().min(1).max(200), modpackId, 'modpackId');
       const validSource = validateIpcParam(sourceSchema, source, 'source');
@@ -329,7 +345,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
     }
   });
 
-  ipcMain.handle(IPC_CHANNELS.MODPACKS_GET_FILES, async (_event, modpackId: unknown, source: unknown, gameVersion?: unknown) => {
+  handle(IPC_CHANNELS.MODPACKS_GET_FILES, async (_event, modpackId: unknown, source: unknown, gameVersion?: unknown) => {
     try {
       const id = validateIpcParam(z.string().min(1).max(200), modpackId, 'modpackId');
       const validSource = validateIpcParam(sourceSchema, source, 'source');
@@ -341,7 +357,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
     }
   });
 
-  ipcMain.handle(IPC_CHANNELS.MODPACKS_INSTALL, async (_event, modpack: unknown, file: unknown) => {
+  handle(IPC_CHANNELS.MODPACKS_INSTALL, async (_event, modpack: unknown, file: unknown) => {
     try {
       const validModpack = validateIpcParam(modpackSchema, modpack, 'modpack');
       const validFile = validateIpcParam(modpackFileSchema, file, 'modpackFile');
@@ -355,7 +371,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
     }
   });
 
-  ipcMain.handle(IPC_CHANNELS.MODPACKS_UNINSTALL, async (_event, modpackId: unknown) => {
+  handle(IPC_CHANNELS.MODPACKS_UNINSTALL, async (_event, modpackId: unknown) => {
     try {
       const id = validateIpcParam(z.string().min(1).max(200), modpackId, 'modpackId');
       log.info(`Modpacks: Uninstalling modpack ${id}`);
@@ -366,7 +382,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
     }
   });
 
-  ipcMain.handle(IPC_CHANNELS.MODPACKS_GET_INSTALLED, async () => {
+  handle(IPC_CHANNELS.MODPACKS_GET_INSTALLED, async () => {
     try {
       return await modpackManager.getInstalledModpacks();
     } catch (error) {
@@ -375,7 +391,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
     }
   });
 
-  ipcMain.handle(IPC_CHANNELS.MODPACKS_CHECK_UPDATES, async () => {
+  handle(IPC_CHANNELS.MODPACKS_CHECK_UPDATES, async () => {
     try {
       return await modpackManager.checkForUpdates();
     } catch (error) {
@@ -384,7 +400,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
     }
   });
 
-  ipcMain.handle(IPC_CHANNELS.MODPACKS_UPDATE, async (_event, modpackId: unknown) => {
+  handle(IPC_CHANNELS.MODPACKS_UPDATE, async (_event, modpackId: unknown) => {
     try {
       const id = validateIpcParam(z.string().min(1).max(200), modpackId, 'modpackId');
       log.info(`Modpacks: Updating modpack ${id}`);
@@ -397,7 +413,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
     }
   });
 
-  ipcMain.handle(IPC_CHANNELS.MODPACKS_SET_AUTO_UPDATE, async (_event, modpackId: unknown, enabled: unknown) => {
+  handle(IPC_CHANNELS.MODPACKS_SET_AUTO_UPDATE, async (_event, modpackId: unknown, enabled: unknown) => {
     try {
       const id = validateIpcParam(z.string().min(1).max(200), modpackId, 'modpackId');
       const validEnabled = validateIpcParam(z.boolean(), enabled, 'enabled');
@@ -409,7 +425,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
   });
 
   // ==================== LAUNCHER ====================
-  ipcMain.handle(IPC_CHANNELS.LAUNCHER_LAUNCH, async (_event, config: unknown) => {
+  handle(IPC_CHANNELS.LAUNCHER_LAUNCH, async (_event, config: unknown) => {
     try {
       const validConfig = validateIpcParam(launchConfigSchema, config, 'launchConfig');
       log.info(`Launcher: Launching Minecraft ${validConfig.version}`);
@@ -420,7 +436,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
     }
   });
 
-  ipcMain.handle(IPC_CHANNELS.LAUNCHER_STOP, async () => {
+  handle(IPC_CHANNELS.LAUNCHER_STOP, async () => {
     try {
       log.info('Launcher: Stopping game');
       await launcherService.stop();
@@ -430,7 +446,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
     }
   });
 
-  ipcMain.handle(IPC_CHANNELS.LAUNCHER_GET_STATUS, async () => {
+  handle(IPC_CHANNELS.LAUNCHER_GET_STATUS, async () => {
     try {
       return launcherService.getStatus();
     } catch (error) {
@@ -440,7 +456,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
   });
 
   // ==================== SETTINGS ====================
-  ipcMain.handle(IPC_CHANNELS.SETTINGS_GET, async () => {
+  handle(IPC_CHANNELS.SETTINGS_GET, async () => {
     try {
       return await settingsService.getSettings();
     } catch (error) {
@@ -449,7 +465,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
     }
   });
 
-  ipcMain.handle(IPC_CHANNELS.SETTINGS_SET, async (_event, settings: unknown) => {
+  handle(IPC_CHANNELS.SETTINGS_SET, async (_event, settings: unknown) => {
     try {
       const validSettings = validateIpcParam(settingsSchema, settings, 'settings');
       await settingsService.setSettings(validSettings as Partial<LauncherSettings>);
@@ -460,7 +476,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
   });
 
   // ==================== STATUS ====================
-  ipcMain.handle(IPC_CHANNELS.STATUS_GET_MOJANG, async () => {
+  handle(IPC_CHANNELS.STATUS_GET_MOJANG, async () => {
     try {
       return await statusService.getMojangStatus();
     } catch (error) {
@@ -470,7 +486,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
   });
 
   // ==================== JAVA ====================
-  ipcMain.handle(IPC_CHANNELS.JAVA_GET_INSTALLED, async () => {
+  handle(IPC_CHANNELS.JAVA_GET_INSTALLED, async () => {
     try {
       const { javaService } = await import('../services/JavaService');
       return javaService.getInstalledVersions();
@@ -480,7 +496,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
     }
   });
 
-  ipcMain.handle(IPC_CHANNELS.JAVA_GET_REQUIRED, async (_event, mcVersion: unknown) => {
+  handle(IPC_CHANNELS.JAVA_GET_REQUIRED, async (_event, mcVersion: unknown) => {
     try {
       const validVersion = validateIpcParam(versionIdSchema, mcVersion, 'mcVersion');
       const { javaService } = await import('../services/JavaService');
@@ -491,7 +507,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
     }
   });
 
-  ipcMain.handle(IPC_CHANNELS.JAVA_DOWNLOAD, async (_event, version: unknown) => {
+  handle(IPC_CHANNELS.JAVA_DOWNLOAD, async (_event, version: unknown) => {
     try {
       const validVersion = validateIpcParam(z.number().int().min(8).max(99), version, 'javaVersion');
       const { javaService } = await import('../services/JavaService');
@@ -510,7 +526,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
     }
   });
 
-  ipcMain.handle(IPC_CHANNELS.JAVA_ENSURE, async (_event, mcVersion: unknown) => {
+  handle(IPC_CHANNELS.JAVA_ENSURE, async (_event, mcVersion: unknown) => {
     try {
       const validVersion = validateIpcParam(versionIdSchema, mcVersion, 'mcVersion');
       const { javaService } = await import('../services/JavaService');
@@ -530,7 +546,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
   });
 
   // ==================== UPDATER ====================
-  ipcMain.handle(IPC_CHANNELS.UPDATER_CHECK, async () => {
+  handle(IPC_CHANNELS.UPDATER_CHECK, async () => {
     try {
       const updater = new UpdaterService();
       return await updater.checkForUpdates();
@@ -540,7 +556,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
     }
   });
 
-  ipcMain.handle(IPC_CHANNELS.UPDATER_DOWNLOAD, async () => {
+  handle(IPC_CHANNELS.UPDATER_DOWNLOAD, async () => {
     try {
       const updater = new UpdaterService();
       await updater.downloadUpdate();
@@ -550,7 +566,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
     }
   });
 
-  ipcMain.handle(IPC_CHANNELS.UPDATER_INSTALL, async () => {
+  handle(IPC_CHANNELS.UPDATER_INSTALL, async () => {
     try {
       const updater = new UpdaterService();
       updater.installUpdate();
@@ -561,11 +577,11 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
   });
 
   // ==================== WINDOW ====================
-  ipcMain.handle('window:minimize', () => {
+  handle('window:minimize', () => {
     mainWindow.minimize();
   });
 
-  ipcMain.handle('window:maximize', () => {
+  handle('window:maximize', () => {
     if (mainWindow.isMaximized()) {
       mainWindow.unmaximize();
     } else {
@@ -573,34 +589,24 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
     }
   });
 
-  ipcMain.handle('window:close', () => {
+  handle('window:close', () => {
     mainWindow.close();
   });
 
-  ipcMain.handle('window:isMaximized', () => {
+  handle('window:isMaximized', () => {
     return mainWindow.isMaximized();
   });
 
   // ==================== UTILS ====================
-  ipcMain.handle('utils:openExternal', async (_event, url: string) => {
-    // VULN-001: Validate URL protocol — only allow HTTP(S)
-    try {
-      const parsed = new URL(url);
-      if (!['https:', 'http:'].includes(parsed.protocol)) {
-        log.warn(`Blocked openExternal with disallowed protocol: ${parsed.protocol}`);
-        throw new Error('Only HTTP and HTTPS URLs are allowed');
-      }
-      await shell.openExternal(url);
-    } catch (error) {
-      if (error instanceof TypeError) {
-        log.warn(`Blocked openExternal with invalid URL: ${url}`);
-        throw new Error('Invalid URL');
-      }
-      throw error;
+  handle('utils:openExternal', async (_event, url: string) => {
+    if (!isAllowedExternalUrl(url)) {
+      log.warn('Blocked openExternal with disallowed URL');
+      throw new Error('Only HTTP and HTTPS URLs are allowed');
     }
+    await shell.openExternal(url);
   });
 
-  ipcMain.handle('utils:selectDirectory', async () => {
+  handle('utils:selectDirectory', async () => {
     const result = await dialog.showOpenDialog(mainWindow, {
       properties: ['openDirectory'],
     });
@@ -612,10 +618,18 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
     return result.filePaths[0];
   });
 
-  ipcMain.handle('utils:selectFile', async (_event, options?: { filters?: { name: string; extensions: string[] }[] }) => {
+  const selectFileOptionsSchema = z.object({
+    filters: z.array(z.object({
+      name: z.string().min(1).max(100),
+      extensions: z.array(z.string().regex(/^[a-zA-Z0-9*]+$/)).min(1).max(20),
+    })).max(20).optional(),
+  }).optional();
+
+  handle('utils:selectFile', async (_event, options?: { filters?: { name: string; extensions: string[] }[] }) => {
+    const validOptions = validateIpcParam(selectFileOptionsSchema, options, 'options');
     const result = await dialog.showOpenDialog(mainWindow, {
       properties: ['openFile'],
-      filters: options?.filters || [{ name: 'All Files', extensions: ['*'] }],
+      filters: validOptions?.filters || [{ name: 'All Files', extensions: ['*'] }],
     });
     if (result.canceled) return null;
 
@@ -626,16 +640,16 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
     return selected;
   });
 
-  ipcMain.handle('utils:getAppVersion', () => {
+  handle('utils:getAppVersion', () => {
     return app.getVersion();
   });
 
-  ipcMain.handle('utils:getPlatform', () => {
+  handle('utils:getPlatform', () => {
     return process.platform;
   });
 
   // ==================== DISCORD RPC ====================
-  ipcMain.handle('discord:setInLauncher', async () => {
+  handle('discord:setInLauncher', async () => {
     try {
       await discordRPC.setInLauncher();
       return true;
@@ -645,7 +659,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
     }
   });
 
-  ipcMain.handle('discord:setDownloading', async (_event, version: string, progress?: number) => {
+  handle('discord:setDownloading', async (_event, version: string, progress?: number) => {
     try {
       await discordRPC.setDownloading(version, progress);
       return true;
@@ -655,7 +669,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
     }
   });
 
-  ipcMain.handle('discord:setPlaying', async (_event, version: string, serverName?: string) => {
+  handle('discord:setPlaying', async (_event, version: string, serverName?: string) => {
     try {
       await discordRPC.setPlaying(version, serverName);
       return true;
@@ -665,7 +679,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
     }
   });
 
-  ipcMain.handle('discord:setBrowsingMods', async () => {
+  handle('discord:setBrowsingMods', async () => {
     try {
       await discordRPC.setBrowsingMods();
       return true;
@@ -675,7 +689,7 @@ export function setupIpcHandlers(mainWindow: BrowserWindow): void {
     }
   });
 
-  ipcMain.handle('discord:setInSettings', async () => {
+  handle('discord:setInSettings', async () => {
     try {
       await discordRPC.setInSettings();
       return true;

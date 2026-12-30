@@ -151,7 +151,7 @@ export class ModpackManager {
         timeout: 120000,
       });
 
-      const totalSize = parseInt(response.headers['content-length'] || file.fileSize.toString(), 10);
+      const totalSize = parseInt(String(response.headers['content-length'] || file.fileSize.toString()), 10);
       let downloadedSize = 0;
       let lastTime = Date.now();
       let lastDownloaded = 0;

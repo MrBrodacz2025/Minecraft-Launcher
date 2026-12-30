@@ -17,12 +17,12 @@ async function notarizeApp(context) {
 
   // Check for required environment variables
   const appleId = process.env.APPLE_ID;
-  const appleIdPassword = process.env.APPLE_ID_PASSWORD;
+  const appleIdPassword = process.env.APPLE_APP_SPECIFIC_PASSWORD || process.env.APPLE_ID_PASSWORD;
   const appleTeamId = process.env.APPLE_TEAM_ID;
 
   if (!appleId || !appleIdPassword || !appleTeamId) {
     console.log('⚠️  Skipping notarization - missing Apple credentials');
-    console.log('   Set APPLE_ID, APPLE_ID_PASSWORD, and APPLE_TEAM_ID environment variables');
+    console.log('   Set APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD (or APPLE_ID_PASSWORD), and APPLE_TEAM_ID environment variables');
     return;
   }
 

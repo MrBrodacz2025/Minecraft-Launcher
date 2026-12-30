@@ -14,13 +14,22 @@ const safeStringPattern = /^[a-zA-Z0-9._\-+\s/\\:()]+$/;
 export const versionIdSchema = z.string()
   .min(1, 'Version ID cannot be empty')
   .max(200, 'Version ID too long')
-  .regex(versionIdPattern, 'Invalid version ID format');
+  .regex(versionIdPattern, 'Invalid version ID format')
+  .refine((value) => value !== '.' && value !== '..', 'Version ID cannot traverse directories');
 
 export const loaderTypeSchema = z.enum(['vanilla', 'fabric', 'forge', 'neoforge']);
 
 export const sourceSchema = z.enum(['curseforge', 'modrinth']);
 
 export const allSourceSchema = z.enum(['curseforge', 'modrinth', 'all']);
+
+// A single path segment: no separators, no control characters, no dot segments.
+export const safeFileNameSchema = z.string()
+  .min(1, 'fileName cannot be empty')
+  .max(500, 'fileName too long')
+  // eslint-disable-next-line no-control-regex
+  .regex(/^[^/\\\u0000-\u001f]+$/, 'fileName must not contain path separators')
+  .refine((value) => value !== '.' && value !== '..', 'fileName cannot traverse directories');
 
 // ==================== SETTINGS ====================
 
@@ -91,7 +100,7 @@ export const modVersionSchema = z.object({
   gameVersions: z.array(z.string().max(50)),
   loaders: z.array(loaderTypeSchema),
   downloadUrl: z.string().max(2000),
-  fileName: z.string().max(500),
+  fileName: safeFileNameSchema,
   fileSize: z.number().min(0),
   dependencies: z.array(z.object({
     modId: z.string().max(200),
@@ -128,7 +137,7 @@ export const modpackFileSchema = z.object({
   gameVersions: z.array(z.string().max(50)),
   loaders: z.array(loaderTypeSchema),
   downloadUrl: z.string().max(2000),
-  fileName: z.string().max(500).regex(/^[^/\\]+$/, 'fileName must not contain path separators'),
+  fileName: safeFileNameSchema,
   fileSize: z.number().min(0),
   releaseType: z.enum(['release', 'beta', 'alpha']),
   datePublished: z.string().max(100),

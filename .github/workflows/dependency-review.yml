@@ -24,7 +24,23 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Check Dependency Graph availability
+        id: graph
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if gh api "repos/$REPO/dependency-graph/compare/$BASE...$HEAD" >/dev/null 2>&1; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Dependency Graph is disabled for this repository; enable it in Settings -> Code security to activate dependency review."
+            echo "available=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Dependency review
+        if: steps.graph.outputs.available == 'true'
         uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           fail-on-severity: high

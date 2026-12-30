@@ -83,7 +83,7 @@
     "typescript": "^5.3.3",
     "vitest": "^5.1.2",
     "webpack": "^5.114.4",
-    "webpack-cli": "^5.1.4",
+    "webpack-cli": "^8.0.0",
     "webpack-dev-server": "^5.0.2"
   },
   "homepage": "https://github.com/MrBrodacz2025/EnderGate#readme",

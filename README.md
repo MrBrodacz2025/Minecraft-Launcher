@@ -95,8 +95,11 @@
 |---------|--------------|------|
 | **AppImage** *(recommended)* | All | `EnderGate-X.X.X-x86_64.AppImage` |
 | **DEB** | Debian, Ubuntu, Mint | `EnderGate-X.X.X-amd64.deb` |
-| **RPM** | Fedora, RHEL, CentOS | `EnderGate-X.X.X-x86_64.rpm` |
+| **RPM** | Fedora, RHEL, CentOS, openSUSE | `EnderGate-X.X.X-x86_64.rpm` |
+| **pacman** | Arch, Manjaro, EndeavourOS | `EnderGate-X.X.X-x86_64.pacman` |
 | **tar.gz** | All (manual) | `EnderGate-X.X.X-x64.tar.gz` |
+
+> Every Linux format is published for **x86_64** and **arm64** (`arm64` / `aarch64` in the file name, depending on the format).
 
 <details>
 <summary><b>Installation instructions</b></summary>
@@ -118,6 +121,11 @@ sudo apt-get install -f   # fix dependencies
 sudo dnf install EnderGate-*.rpm
 ```
 
+**pacman (Arch/Manjaro):**
+```bash
+sudo pacman -U EnderGate-*.pacman
+```
+
 **tar.gz:**
 ```bash
 tar -xzf EnderGate-*.tar.gz
@@ -127,7 +135,7 @@ cd EnderGate-*/
 
 </details>
 
-> Requirements: x86_64 · glibc (Ubuntu 20.04+, Fedora 34+) · 4 GB RAM
+> Requirements: x86_64 or arm64 · glibc (Ubuntu 20.04+, Fedora 34+) · 4 GB RAM
 
 ---
 
@@ -277,7 +285,7 @@ npm run dev
 
 ```bash
 npm run dist:win     # Windows — NSIS + portable EXE
-npm run dist:linux   # Linux — AppImage + DEB + RPM + tar.gz
+npm run dist:linux   # Linux — AppImage + DEB + RPM + pacman + tar.gz (x64 + arm64)
 npm run dist:mac     # macOS — DMG + ZIP (x64 + arm64)
 npm run dist         # All platforms
 ```
@@ -286,13 +294,29 @@ Artifacts are output to `dist-app/`.
 
 ### CI/CD
 
-The project includes a **GitHub Actions** workflow (`.github/workflows/build.yml`) that automatically builds for all platforms when a tag is pushed:
+GitHub Actions workflows live in `.github/workflows/`:
+
+| Workflow | Trigger | Purpose |
+|:---------|:--------|:--------|
+| `ci.yml` | pull request, push to `main` | typecheck, lint, unit tests, build, production `npm audit`, gitleaks secret scan |
+| `codeql.yml` | pull request, push to `main`, weekly | CodeQL `security-and-quality` analysis of the JS/TS code |
+| `dependency-review.yml` | pull request | blocks new dependencies with high-severity advisories |
+| `scorecard.yml` | push to `main`, weekly | OpenSSF Scorecard supply-chain checks |
+| `security.yml` | weekly | full `npm audit` run for triage |
+| `release.yml` | tag `v*` (or manual dispatch) | builds every platform and publishes the GitHub Release |
+
+Releases are published when the pushed tag matches `package.json` version:
 
 ```bash
 git tag v1.1.0
 git push origin v1.1.0
-# → GitHub Actions builds Windows + Linux + macOS and attaches the artifacts to the Release
+# → builds Windows + Linux (x64/arm64) + macOS (x64/arm64), attests provenance,
+#   generates SHA256SUMS.txt and uploads everything to the GitHub Release
 ```
+
+Optional code signing secrets (unsigned builds are produced when they are unset):
+`WINDOWS_CERTIFICATE`, `WINDOWS_CERTIFICATE_PASSWORD`, `MACOS_CERTIFICATE`,
+`MACOS_CERTIFICATE_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`.
 
 <br />
 
@@ -308,6 +332,7 @@ git push origin v1.1.0
 | `npm run dist:mac` | Build macOS DMG/ZIP |
 | `npm run lint` | Run ESLint |
 | `npm run typecheck` | Run TypeScript type checks |
+| `npm test` | Run unit tests (Vitest) |
 
 <br />
 
@@ -333,11 +358,18 @@ git push origin v1.1.0
 - ✅ **Sandbox** — enabled for renderer processes
 - ✅ **contextBridge** — sole communication interface
 - ✅ **No nodeIntegration** — disabled in BrowserWindow
-- ✅ **IPC Validation** — all messages validated in main process
+- ✅ **IPC Validation** — all messages validated in main process with Zod schemas, and accepted only from the launcher's own top-level frame
+- ✅ **Strict CSP** — no remote scripts, objects or frames in the renderer
+- ✅ **External Link Policy** — `shell.openExternal` only opens `http`/`https` URLs; in-window navigation is locked to the app
+- ✅ **Electron Fuses** — `runAsNode`, `NODE_OPTIONS` and CLI inspector disabled; loading from outside `app.asar` blocked, asar integrity validation and cookie encryption enabled
 - ✅ **Token Encryption** — DPAPI (Win) / Keychain (macOS) / libsecret (Linux)
 - ✅ **Hash Verification** — integrity checks for downloaded files
+- ✅ **Safe Extraction** — zip-slip and tar symlink protection for downloaded archives
+- ✅ **Path & JVM Policy** — executables, directories and JVM flags are validated before `spawn()`
 - ✅ **Single Instance** — prevents multiple app instances
-- ✅ **shell.openExternal** — safe external link handling
+- ✅ **Verified Releases** — `SHA256SUMS.txt` and build provenance attestations on every release
+
+Full policy and vulnerability reporting: [SECURITY.md](SECURITY.md).
 
 ### Public API Keys
 

@@ -7,8 +7,12 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Existing tag to build and publish (for example v1.1.0)'
+        description: 'Tag to build and publish (must match package.json version, for example v1.1.0)'
         required: true
+      publish:
+        description: 'Publish the GitHub Release (uncheck for a build-only dry run of the selected branch)'
+        type: boolean
+        default: true
 
 permissions: {}
 
@@ -25,12 +29,18 @@ jobs:
       contents: read
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
+      ref: ${{ steps.commit.outputs.ref }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ inputs.tag || github.ref }}
+          # Tag pushes and real dispatches build the tag; a dry run builds the selected ref.
+          ref: ${{ github.event_name == 'push' && github.ref || (inputs.publish && inputs.tag) || github.ref }}
           persist-credentials: false
+
+      - name: Resolve built commit
+        id: commit
+        run: echo "ref=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
@@ -73,7 +83,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.validate.outputs.tag }}
+          ref: ${{ needs.validate.outputs.ref }}
           persist-credentials: false
 
       - name: Setup Node.js
@@ -117,7 +127,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.validate.outputs.tag }}
+          ref: ${{ needs.validate.outputs.ref }}
           persist-credentials: false
 
       - name: Setup Node.js
@@ -167,7 +177,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.validate.outputs.tag }}
+          ref: ${{ needs.validate.outputs.ref }}
           persist-credentials: false
 
       - name: Setup Node.js
@@ -207,6 +217,7 @@ jobs:
   release:
     name: Publish GitHub Release
     needs: [validate, build-windows, build-linux, build-macos]
+    if: github.event_name == 'push' || inputs.publish
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

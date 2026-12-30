@@ -8,10 +8,12 @@ updates itself. Security reports are taken seriously.
 
 | Version | Supported |
 |:--------|:---------:|
-| 1.1.x (latest release) | ✅ |
+| Latest `main` release (`vX.Y.0`) | ✅ |
+| `dev` nightly pre-releases (`vX.Y.Z-nightly`) | best effort |
 | Older releases | ❌ |
 
-Only the latest published release receives security fixes.
+Only the latest published stable release receives security fixes; nightly
+pre-releases are development builds and should not be used for daily play.
 
 ## Reporting a vulnerability
 

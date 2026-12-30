@@ -96,7 +96,7 @@
 | **AppImage** *(recommended)* | All | `EnderGate-X.X.X-x86_64.AppImage` |
 | **DEB** | Debian, Ubuntu, Mint | `EnderGate-X.X.X-amd64.deb` |
 | **RPM** | Fedora, RHEL, CentOS, openSUSE | `EnderGate-X.X.X-x86_64.rpm` |
-| **pacman** | Arch, Manjaro, EndeavourOS | `EnderGate-X.X.X-x86_64.pacman` |
+| **pacman** | Arch, Manjaro, EndeavourOS | `EnderGate-X.X.X-x64.pacman` |
 | **tar.gz** | All (manual) | `EnderGate-X.X.X-x64.tar.gz` |
 
 > Every Linux format is published for **x86_64** and **arm64** (`arm64` / `aarch64` in the file name, depending on the format).
@@ -292,26 +292,42 @@ npm run dist         # All platforms
 
 Artifacts are output to `dist-app/`.
 
-### CI/CD
+### CI/CD and release channels
 
 GitHub Actions workflows live in `.github/workflows/`:
 
 | Workflow | Trigger | Purpose |
 |:---------|:--------|:--------|
-| `ci.yml` | pull request, push to `main` | typecheck, lint, unit tests, build, production `npm audit`, gitleaks secret scan |
-| `codeql.yml` | pull request, push to `main`, weekly | CodeQL `security-and-quality` analysis of the JS/TS code |
-| `dependency-review.yml` | pull request | blocks new dependencies with high-severity advisories |
+| `ci.yml` | pull request, push to `main` or `dev` | typecheck, lint, unit tests, build, production `npm audit`, gitleaks secret scan |
+| `codeql.yml` | pull request, push to `main` or `dev`, weekly | CodeQL `security-and-quality` analysis of the JS/TS code |
+| `dependency-review.yml` | pull request | blocks new dependencies with high-severity advisories (requires Dependency Graph enabled in repository settings) |
 | `scorecard.yml` | push to `main`, weekly | OpenSSF Scorecard supply-chain checks |
 | `security.yml` | weekly | full `npm audit` run for triage |
-| `release.yml` | tag `v*` (or manual dispatch) | builds every platform and publishes the GitHub Release |
+| `release.yml` | push to `main`, push to `dev`, tag `v*`, manual dispatch | validates the source, builds every platform and publishes the GitHub Release |
 
-Releases are published when the pushed tag matches `package.json` version:
+**Branch model**
+
+| Branch | Channel | Version bump on every push | Release |
+|:-------|:--------|:---------------------------|:--------|
+| `main` | stable | minor +1 (`0.1.0`): `1.1.0 → 1.2.0 … 1.100.0 → 2.0.0` | GitHub Release `vX.Y.0` |
+| `dev` | nightly | patch +1 with `-nightly`, unlimited: `1.1.1-nightly → 1.1.2-nightly → …` | pre-release `vX.Y.Z-nightly` |
+
+Every push to `main` or `dev` runs typecheck, lint, unit tests and the production `npm audit`, then:
+
+1. bumps `package.json` / `package-lock.json` with `scripts/release-version.mjs` and pushes the bump commit (`chore(release): vX.Y.Z [skip ci]`),
+2. builds Windows (NSIS x64+ia32, portable x64), Linux (AppImage, deb, rpm, pacman, tar.gz for x64 + arm64) and macOS (dmg, zip for x64 + arm64),
+3. generates `SHA256SUMS.txt`, attests build provenance and publishes the release with `latest*.yml` update metadata.
+
+Nightly releases are published as pre-releases with versioned nightly artifacts (e.g. `EnderGate-Setup-1.1.1-nightly.exe`), so the stable auto-updater ignores them.
+
+**Manual controls**
+
+- Rebuild an existing tag: Actions → **Build & Release** → Run workflow → enter the tag (for example `v1.2.0` or `v1.2.1-nightly`). Uncheck `publish` for a build-only run.
+- A manually pushed tag still works when it matches the `package.json` version:
 
 ```bash
-git tag v1.1.0
-git push origin v1.1.0
-# → builds Windows + Linux (x64/arm64) + macOS (x64/arm64), attests provenance,
-#   generates SHA256SUMS.txt and uploads everything to the GitHub Release
+git tag v1.2.0
+git push origin v1.2.0
 ```
 
 Optional code signing secrets (unsigned builds are produced when they are unset):

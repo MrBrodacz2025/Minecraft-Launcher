@@ -18,10 +18,6 @@
     <key>com.apple.security.cs.disable-library-validation</key>
     <true/>
     
-    <!-- Allow dyld environment variables -->
-    <key>com.apple.security.cs.allow-dyld-environment-variables</key>
-    <true/>
-    
     <!-- Network access - outgoing connections -->
     <key>com.apple.security.network.client</key>
     <true/>

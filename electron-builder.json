@@ -24,6 +24,14 @@
       ]
     }
   ],
+  "electronFuses": {
+    "runAsNode": false,
+    "enableCookieEncryption": true,
+    "enableNodeOptionsEnvironmentVariable": false,
+    "enableNodeCliInspectArguments": false,
+    "enableEmbeddedAsarIntegrityValidation": true,
+    "onlyLoadAppFromAsar": true
+  },
   "win": {
     "target": [
       {
@@ -40,20 +48,16 @@
         ]
       }
     ],
-    "icon": "build/icon.ico",
-    "artifactName": "${productName}-Setup-${version}.${ext}",
-    "signAndEditExecutable": false,
-    "signtoolOptions": {
-      "publisherName": "EnderGate"
-    }
+    "icon": "build/icons/icon.ico"
   },
   "nsis": {
     "oneClick": false,
     "allowToChangeInstallationDirectory": true,
     "allowElevation": true,
-    "installerIcon": "build/icon.ico",
-    "uninstallerIcon": "build/icon.ico",
-    "installerHeaderIcon": "build/icon.ico",
+    "artifactName": "${productName}-Setup-${version}.${ext}",
+    "installerIcon": "build/icons/icon.ico",
+    "uninstallerIcon": "build/icons/icon.ico",
+    "installerHeaderIcon": "build/icons/icon.ico",
     "createDesktopShortcut": true,
     "createStartMenuShortcut": true,
     "shortcutName": "EnderGate",
@@ -64,6 +68,9 @@
     "installerLanguages": [
       "en"
     ]
+  },
+  "portable": {
+    "artifactName": "${productName}-${version}-portable.${ext}"
   },
   "mac": {
     "target": [
@@ -82,7 +89,7 @@
         ]
       }
     ],
-    "icon": "build/icon.icns",
+    "icon": "build/icons/icon.icns",
     "category": "public.app-category.games",
     "artifactName": "${productName}-${version}-${arch}.${ext}",
     "hardenedRuntime": true,
@@ -93,7 +100,7 @@
   },
   "dmg": {
     "title": "${productName} ${version}",
-    "icon": "build/icon.icns",
+    "icon": "build/icons/icon.icns",
     "contents": [
       {
         "x": 130,
@@ -116,25 +123,36 @@
       {
         "target": "AppImage",
         "arch": [
-          "x64"
+          "x64",
+          "arm64"
         ]
       },
       {
         "target": "deb",
         "arch": [
-          "x64"
+          "x64",
+          "arm64"
         ]
       },
       {
         "target": "rpm",
         "arch": [
-          "x64"
+          "x64",
+          "arm64"
+        ]
+      },
+      {
+        "target": "pacman",
+        "arch": [
+          "x64",
+          "arm64"
         ]
       },
       {
         "target": "tar.gz",
         "arch": [
-          "x64"
+          "x64",
+          "arm64"
         ]
       }
     ],
@@ -153,14 +171,13 @@
     }
   },
   "appImage": {
-    "artifactName": "${productName}-${version}.${ext}",
     "license": "LICENSE"
   },
   "publish": [
     {
       "provider": "github",
       "owner": "MrBrodacz2025",
-      "repo": "Minecraft-Launcher",
+      "repo": "EnderGate",
       "releaseType": "release",
       "publishAutoUpdate": true
     }

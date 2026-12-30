@@ -473,7 +473,7 @@ export class VersionManager {
       timeout: 30000,
     });
 
-    const totalSize = parseInt(response.headers['content-length'] || '0', 10);
+    const totalSize = parseInt(String(response.headers['content-length'] || '0'), 10);
     let downloadedSize = 0;
     let lastTime = Date.now();
     let lastDownloaded = 0;

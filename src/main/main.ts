@@ -1,5 +1,6 @@
-import { app, BrowserWindow, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, session, shell } from 'electron';
 import * as path from 'path';
+import { pathToFileURL } from 'url';
 import log from 'electron-log';
 import { autoUpdater } from 'electron-updater';
 
@@ -8,6 +9,7 @@ import { UpdaterService } from '../updater/UpdaterService';
 import { LoaderManager } from '../loader-manager/LoaderManager';
 import { getLauncherDirectory } from '../shared/constants';
 import { discordRPC } from '../services/DiscordRPCService';
+import { isAllowedExternalUrl } from '../services/UrlPolicy';
 
 // Configure logging
 log.transports.file.level = 'debug';
@@ -47,16 +49,24 @@ async function createWindow(): Promise<void> {
       : path.join(__dirname, '../../../assets/icon.png'),
   });
 
-  // Setup IPC handlers
+  // The renderer never needs camera, microphone, notifications or device access.
+  session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => {
+    callback(false);
+  });
+  session.defaultSession.setPermissionCheckHandler(() => false);
+
   setupIpcHandlers(mainWindow);
 
   // Load the app
+  const devAppUrl = 'http://localhost:3000';
+  const rendererHtmlPath = path.join(__dirname, '../../renderer/index.html');
+  const appUrl = isDev ? devAppUrl : pathToFileURL(rendererHtmlPath).toString();
+
   if (isDev) {
-    await mainWindow.loadURL('http://localhost:3000');
+    await mainWindow.loadURL(devAppUrl);
   } else {
-    const htmlPath = path.join(__dirname, '../../renderer/index.html');
-    log.info('Loading HTML from:', htmlPath);
-    await mainWindow.loadFile(htmlPath);
+    log.info('Loading HTML from:', rendererHtmlPath);
+    await mainWindow.loadFile(rendererHtmlPath);
   }
 
   // Log any renderer errors
@@ -68,9 +78,26 @@ async function createWindow(): Promise<void> {
     log.info('Renderer console:', message);
   });
 
+  // The window must stay on the packaged app (or dev server in development).
+  // Anything else is cancelled and, when it is a web link, opened externally.
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    const isAppUrl = url === appUrl || (isDev && url.startsWith(`${devAppUrl}/`));
+    if (isAppUrl) return;
+
+    event.preventDefault();
+    log.warn(`Blocked in-window navigation to ${url}`);
+    if (isAllowedExternalUrl(url)) {
+      void shell.openExternal(url);
+    }
+  });
+
   // Handle external links
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
+    if (isAllowedExternalUrl(url)) {
+      void shell.openExternal(url);
+    } else {
+      log.warn(`Blocked window.open with disallowed URL: ${url}`);
+    }
     return { action: 'deny' };
   });
 

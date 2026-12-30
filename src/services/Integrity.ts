@@ -119,6 +119,7 @@ export async function fetchSidecarHash(artifactUrl: string, algorithm: HashAlgor
  * smuggled as data.
  */
 export function sanitizeEntryName(entryName: string): string | null {
+  // eslint-disable-next-line no-control-regex
   if (!entryName || /[\u0000-\u001f\u007f]/.test(entryName)) return null;
 
   const unified = entryName.replace(/\\/g, '/');

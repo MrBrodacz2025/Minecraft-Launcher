@@ -13,7 +13,7 @@
 
   <br />
 
-  [📥 Download](#-installation) · [✨ Features](#-features) · [📖 Docs](#-architecture) · [🐛 Report Bug](https://github.com/MrBrodacz2025/Minecraft-Launcher/issues)
+  [📥 Download](#-installation) · [✨ Features](#-features) · [📖 Docs](#-architecture) · [🐛 Report Bug](https://github.com/MrBrodacz2025/EnderGate/issues)
 
   ---
 </div>
@@ -144,7 +144,7 @@ cd EnderGate-*/
 
 <br />
 
-Download the latest release from **[Releases](https://github.com/MrBrodacz2025/Minecraft-Launcher/releases)**.
+Download the latest release from **[Releases](https://github.com/MrBrodacz2025/EnderGate/releases)**.
 
 <br />
 
@@ -263,8 +263,8 @@ src/
 
 ```bash
 # Clone
-git clone https://github.com/MrBrodacz2025/Minecraft-Launcher.git
-cd Minecraft-Launcher
+git clone https://github.com/MrBrodacz2025/EnderGate.git
+cd EnderGate
 
 # Install dependencies
 npm install
@@ -436,7 +436,7 @@ This project is licensed under the **GNU General Public License v3.0** — see t
 
   <br />
 
-  [![GitHub Issues](https://img.shields.io/badge/Issues-Report_a_bug-red?style=flat-square&logo=github)](https://github.com/MrBrodacz2025/Minecraft-Launcher/issues)
-  [![GitHub Stars](https://img.shields.io/github/stars/MrBrodacz2025/Minecraft-Launcher?style=flat-square&logo=github)](https://github.com/MrBrodacz2025/Minecraft-Launcher)
+  [![GitHub Issues](https://img.shields.io/badge/Issues-Report_a_bug-red?style=flat-square&logo=github)](https://github.com/MrBrodacz2025/EnderGate/issues)
+  [![GitHub Stars](https://img.shields.io/github/stars/MrBrodacz2025/EnderGate?style=flat-square&logo=github)](https://github.com/MrBrodacz2025/EnderGate)
 
 </div>

@@ -78,7 +78,7 @@
 
 ## 📥 Installation
 
-### <img src="https://raw.githubusercontent.com/ArmynC/ArminC-AutoExec/refs/heads/master/data/windows.svg" width="16" /> Windows
+### <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/windows8/windows8-original.svg" width="16" /> Windows
 
 | Variant | Description | File |
 |---------|-------------|------|
@@ -89,7 +89,7 @@
 
 ---
 
-### <img src="https://raw.githubusercontent.com/ArmynC/ArminC-AutoExec/refs/heads/master/data/linux.svg" width="16" /> Linux
+### <img src="https://cdn.simpleicons.org/linux/FCC623" width="16" /> Linux
 
 | Variant | Distributions | File |
 |---------|--------------|------|
@@ -131,7 +131,7 @@ cd EnderGate-*/
 
 ---
 
-### <img src="https://raw.githubusercontent.com/ArmynC/ArminC-AutoExec/refs/heads/master/data/macos.svg" width="16" /> macOS
+### <img src="https://cdn.simpleicons.org/apple/A2AAAD" width="16" /> macOS
 
 | Variant | Description | File |
 |---------|-------------|------|
@@ -226,7 +226,7 @@ src/
 
 <table>
 <tr>
-  <td align="center" width="96"><img src="https://cdn.jsdelivr.net/gh/nicehash/ts-icongen@master/data/svg/frameworks/electron.svg" width="48" height="48" alt="Electron" /><br /><sub><b>Electron 40</b></sub></td>
+  <td align="center" width="96"><img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/electron/electron-original.svg" width="48" height="48" alt="Electron" /><br /><sub><b>Electron 40</b></sub></td>
   <td align="center" width="96"><img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/typescript/typescript-original.svg" width="48" height="48" alt="TypeScript" /><br /><sub><b>TypeScript 5.3</b></sub></td>
   <td align="center" width="96"><img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/react/react-original.svg" width="48" height="48" alt="React" /><br /><sub><b>React 18</b></sub></td>
   <td align="center" width="96"><img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/tailwindcss/tailwindcss-original.svg" width="48" height="48" alt="Tailwind" /><br /><sub><b>Tailwind 3.4</b></sub></td>

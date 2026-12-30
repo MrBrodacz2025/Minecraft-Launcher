@@ -1,6 +1,6 @@
 {
   "name": "endergate",
-  "version": "1.2.0",
+  "version": "1.2.1-nightly",
   "description": "EnderGate - Minecraft Launcher",
   "main": "dist/main/main/main.js",
   "author": {

@@ -152,12 +152,23 @@ jobs:
       - name: Build
         run: npm run build
 
+      # electron-builder treats an empty CSC_LINK/CSC_KEY_PASSWORD as a broken
+      # certificate, so the variables are exported only when the secrets exist.
+      - name: Configure code signing
+        shell: bash
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          if [ -n "$WINDOWS_CERTIFICATE" ]; then
+            echo "CSC_LINK=$WINDOWS_CERTIFICATE" >> "$GITHUB_ENV"
+          fi
+          if [ -n "$WINDOWS_CERTIFICATE_PASSWORD" ]; then
+            echo "CSC_KEY_PASSWORD=$WINDOWS_CERTIFICATE_PASSWORD" >> "$GITHUB_ENV"
+          fi
+
       - name: Build Windows installers
         run: npx electron-builder --win --publish never
-        env:
-          # Optional code signing: leave the secrets unset to publish unsigned builds.
-          CSC_LINK: ${{ secrets.WINDOWS_CERTIFICATE }}
-          CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
 
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -246,15 +257,35 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Build macOS packages
-        run: npx electron-builder --mac --publish never
+      # Export signing/notarization variables only when the secrets are set;
+      # empty CSC_LINK/CSC_KEY_PASSWORD make electron-builder attempt to sign
+      # with an empty certificate and fail.
+      - name: Configure code signing
         env:
-          # Optional signing/notarization: leave the secrets unset to publish unsigned builds.
-          CSC_LINK: ${{ secrets.MACOS_CERTIFICATE }}
-          CSC_KEY_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [ -n "$MACOS_CERTIFICATE" ]; then
+            echo "CSC_LINK=$MACOS_CERTIFICATE" >> "$GITHUB_ENV"
+          fi
+          if [ -n "$MACOS_CERTIFICATE_PASSWORD" ]; then
+            echo "CSC_KEY_PASSWORD=$MACOS_CERTIFICATE_PASSWORD" >> "$GITHUB_ENV"
+          fi
+          if [ -n "$APPLE_ID" ]; then
+            echo "APPLE_ID=$APPLE_ID" >> "$GITHUB_ENV"
+          fi
+          if [ -n "$APPLE_APP_SPECIFIC_PASSWORD" ]; then
+            echo "APPLE_APP_SPECIFIC_PASSWORD=$APPLE_APP_SPECIFIC_PASSWORD" >> "$GITHUB_ENV"
+          fi
+          if [ -n "$APPLE_TEAM_ID" ]; then
+            echo "APPLE_TEAM_ID=$APPLE_TEAM_ID" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build macOS packages
+        run: npx electron-builder --mac --publish never
 
       - name: Upload macOS artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

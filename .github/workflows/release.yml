@@ -2,53 +2,51 @@ name: Build & Release
 
 on:
   push:
-    tags:
-      - 'v*'
+    branches: [main, dev]
+    tags: ['v*']
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Existing tag to build and publish (for example v1.1.0)'
+        description: 'Existing tag to rebuild and publish (for example v1.1.0 or v1.1.1-nightly)'
         required: true
+      publish:
+        description: 'Publish the GitHub Release (uncheck for a build-only run)'
+        type: boolean
+        default: true
 
 permissions: {}
 
+# Serialize runs per branch so version bumps never race each other.
 concurrency:
   group: release-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
-  validate:
-    name: Validate tag and source
+  prepare:
+    name: Validate source and prepare version
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     permissions:
-      contents: read
+      contents: write
     outputs:
-      tag: ${{ steps.tag.outputs.tag }}
+      channel: ${{ steps.version.outputs.channel }}
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      ref: ${{ steps.version.outputs.ref }}
+      publish: ${{ steps.version.outputs.publish }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.tag || github.ref }}
-          persist-credentials: false
+          fetch-depth: 0
+          persist-credentials: true
 
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
           cache: npm
-
-      - name: Check tag matches package.json version
-        id: tag
-        env:
-          TAG: ${{ inputs.tag || github.ref_name }}
-        run: |
-          PKG="v$(node -p "require('./package.json').version")"
-          if [ "$TAG" != "$PKG" ]; then
-            echo "::error::Tag $TAG does not match package.json version $PKG"
-            exit 1
-          fi
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
@@ -62,9 +60,75 @@ jobs:
       - name: Unit tests
         run: npm test
 
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Compute version
+        id: version
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_PUBLISH: ${{ inputs.publish }}
+        run: |
+          set -euo pipefail
+          CHANNEL="stable"
+          PUBLISH="true"
+
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            # Rebuild an existing tag: version must already match the tag.
+            TAG="$INPUT_TAG"
+            PKG="v$(node -p "require('./package.json').version")"
+            if [ "$TAG" != "$PKG" ]; then
+              echo "::error::Tag $TAG does not match package.json version $PKG"
+              exit 1
+            fi
+            VERSION="${TAG#v}"
+            if [ "$INPUT_PUBLISH" = "false" ]; then
+              PUBLISH="false"
+            fi
+          elif [ "$EVENT_NAME" = "push" ] && [ "$REF_TYPE" = "tag" ]; then
+            # Manually pushed tag: version must already match the tag.
+            TAG="$REF_NAME"
+            PKG="v$(node -p "require('./package.json').version")"
+            if [ "$TAG" != "$PKG" ]; then
+              echo "::error::Tag $TAG does not match package.json version $PKG"
+              exit 1
+            fi
+            VERSION="${TAG#v}"
+          else
+            # Branch push: main -> stable (+0.1.0), dev -> nightly (+0.0.1-nightly).
+            if [ "$REF_NAME" = "dev" ]; then
+              CHANNEL="nightly"
+            else
+              CHANNEL="stable"
+            fi
+            VERSION="$(node scripts/release-version.mjs --channel "$CHANNEL" --write)"
+            TAG="v$VERSION"
+
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package.json package-lock.json
+            git commit -m "chore(release): $TAG [skip ci]"
+            git push origin "HEAD:refs/heads/$REF_NAME"
+          fi
+
+          case "$TAG" in
+            *-nightly) CHANNEL="nightly" ;;
+          esac
+          REF="$(git rev-parse HEAD)"
+
+          echo "channel=$CHANNEL" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "ref=$REF" >> "$GITHUB_OUTPUT"
+          echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
+          echo "Prepared $TAG (channel: $CHANNEL, commit: $REF)"
+
   build-windows:
     name: Windows (nsis, portable)
-    needs: validate
+    needs: prepare
     runs-on: windows-latest
     timeout-minutes: 30
     permissions:
@@ -73,7 +137,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.validate.outputs.tag }}
+          ref: ${{ needs.prepare.outputs.ref }}
           persist-credentials: false
 
       - name: Setup Node.js
@@ -108,7 +172,7 @@ jobs:
 
   build-linux:
     name: Linux (AppImage, deb, rpm, pacman, tar.gz; x64 + arm64)
-    needs: validate
+    needs: prepare
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -117,7 +181,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.validate.outputs.tag }}
+          ref: ${{ needs.prepare.outputs.ref }}
           persist-credentials: false
 
       - name: Setup Node.js
@@ -133,13 +197,11 @@ jobs:
         run: npm run build
 
       - name: Install packaging tools
-        run: sudo apt-get update && sudo apt-get install --no-install-recommends --yes rpm
+        # rpm: rpmbuild for the rpm target; libarchive-tools: bsdtar used by fpm for pacman.
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends --yes rpm libarchive-tools
 
-      - name: Build Linux packages (x64)
-        run: npx electron-builder --linux --x64 --publish never
-
-      - name: Build Linux packages (arm64)
-        run: npx electron-builder --linux --arm64 --publish never
+      - name: Build Linux packages (x64 + arm64)
+        run: npx electron-builder --linux --publish never
 
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -158,8 +220,10 @@ jobs:
 
   build-macos:
     name: macOS (dmg, zip; x64 + arm64)
-    needs: validate
-    runs-on: macos-latest
+    needs: prepare
+    # Intel runner: arm64 macOS runners (macos-latest) are capacity-constrained and
+    # queued jobs were not picked up; cross-compiling both arches works on Intel.
+    runs-on: macos-15-intel
     timeout-minutes: 45
     permissions:
       contents: read
@@ -167,7 +231,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.validate.outputs.tag }}
+          ref: ${{ needs.prepare.outputs.ref }}
           persist-credentials: false
 
       - name: Setup Node.js
@@ -206,7 +270,8 @@ jobs:
 
   release:
     name: Publish GitHub Release
-    needs: [validate, build-windows, build-linux, build-macos]
+    needs: [prepare, build-windows, build-linux, build-macos]
+    if: needs.prepare.outputs.publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -240,9 +305,20 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ needs.validate.outputs.tag }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          REF: ${{ needs.prepare.outputs.ref }}
+          CHANNEL: ${{ needs.prepare.outputs.channel }}
         run: |
           if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --title "EnderGate $TAG" --generate-notes
+            EXTRA=()
+            if ! gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/dev/null 2>&1; then
+              EXTRA+=(--target "$REF")
+            fi
+            if [ "$CHANNEL" = "nightly" ]; then
+              EXTRA+=(--prerelease --title "EnderGate $TAG (nightly)")
+            else
+              EXTRA+=(--title "EnderGate $TAG")
+            fi
+            gh release create "$TAG" --generate-notes "${EXTRA[@]}"
           fi
           gh release upload "$TAG" artifacts/* --clobber
